@@ -28,18 +28,18 @@ function bindInput() {
   /* steering wheel: works from wherever the thumb lands */
   const steer = x => { const v = curve((x - padX) / 58); I.st = v; knob(clamp((x - padX) / 58, -1, 1)); };
   /* walking stick: starts where the thumb lands */
-  const stick = e => { let x = (e.clientX - stX) / 44, y = (e.clientY - stY) / 44; const l = hyp(x, y); if (l > 1) { x /= l; y /= l; } nub(x, y); if (l < .16) x = y = 0; I.mx = x; I.my = -y; };
-  pad.addEventListener('pointerdown', e => { if (mode === 'drive' || stickId !== null || e.button || $('stick').hidden) return; e.preventDefault(); stickId = e.pointerId; grab(pad, stickId); const r = $('stick').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = hyp(e.clientX - x, e.clientY - y) < r.width / 2 + 16; stX = on ? x : e.clientX; stY = on ? y : e.clientY; stick(e); });
+  const stick = e => { let x = (ex(e) - stX) / 44, y = (ey(e) - stY) / 44; const l = hyp(x, y); if (l > 1) { x /= l; y /= l; } nub(x, y); if (l < .16) x = y = 0; I.mx = x; I.my = -y; };
+  pad.addEventListener('pointerdown', e => { if (mode === 'drive' || stickId !== null || e.button || $('stick').hidden) return; e.preventDefault(); stickId = e.pointerId; grab(pad, stickId); const r = screenBox($('stick')), x = r.left + r.width / 2, y = r.top + r.height / 2, on = hyp(ex(e) - x, ey(e) - y) < r.width / 2 + 16; stX = on ? x : ex(e); stY = on ? y : ey(e); stick(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === stickId) stick(e); });
   const off = e => { if (e.pointerId === stickId) { stickId = null; I.mx = I.my = 0; nub(0, 0); } }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, off);
-  pad.addEventListener('pointerdown', e => { if (padId !== null || e.button || mode !== 'drive' || save.set.steer === 'buttons') return; e.preventDefault(); padId = e.pointerId; grab(pad, padId); const r = $('ring').getBoundingClientRect(), c = r.left + r.width / 2; padX = abs(e.clientX - c) < r.width / 2 + 14 && e.clientY > r.top - 30 ? c : e.clientX; steer(e.clientX); });
-  pad.addEventListener('pointermove', e => { if (e.pointerId === padId) steer(e.clientX); });
+  pad.addEventListener('pointerdown', e => { if (padId !== null || e.button || mode !== 'drive' || save.set.steer === 'buttons') return; e.preventDefault(); padId = e.pointerId; grab(pad, padId); const r = screenBox($('ring')), c = r.left + r.width / 2; padX = abs(ex(e) - c) < r.width / 2 + 14 && ey(e) > r.top - 30 ? c : ex(e); steer(ex(e)); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === padId) steer(ex(e)); });
   const up = e => { if (e.pointerId === padId) { padId = null; I.st = 0; knob(0); } }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, up);
   /* steering buttons */
   const sb = () => { I.st = (steerBtn.R ? 1 : 0) - (steerBtn.L ? 1 : 0); }; for (const k of ['L', 'R']) { const e = $('s' + k); e.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); grab(e, ev.pointerId); steerBtn[k] = true; e.classList.add('on'); sb(); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, () => { if (steerBtn[k]) { steerBtn[k] = false; e.classList.remove('on'); sb(); } }); }
   /* pedals: the thumb may slide from one to the other */
   const ped = () => { I.gas = I.brk = 0; for (const v of pedals.values()) if (v === 'gas') I.gas = 1; else if (v === 'brk') I.brk = 1; $('gas').classList.toggle('on', !!I.gas); $('brk').classList.toggle('on', !!I.brk); };
-  const over = (id, e) => { const r = $(id).getBoundingClientRect(); return e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 14 && e.clientY < r.bottom + 40; };
+  const over = (id, e) => { const r = screenBox($(id)); return ex(e) > r.left - 10 && ex(e) < r.right + 10 && ey(e) > r.top - 14 && ey(e) < r.bottom + 40; };
   for (const id of ['gas', 'brk']) { const e = $(id); e.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); grab(e, ev.pointerId); pedals.set(ev.pointerId, id); ped(); }); e.addEventListener('pointermove', ev => { if (!pedals.has(ev.pointerId)) return; const n = over(id, ev) ? id : over(id === 'gas' ? 'brk' : 'gas', ev) ? (id === 'gas' ? 'brk' : 'gas') : pedals.get(ev.pointerId); if (n !== pedals.get(ev.pointerId)) { pedals.set(ev.pointerId, n); ped(); } }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, ev => { if (pedals.delete(ev.pointerId)) ped(); }); }
   press('cam', camOrHome); press('pause', pauseOn); press('radar', lookStorm); press('probe', useGear); press('swap', nextGear); press('anchor', useAnchor); press('rmap', () => openMap()); press('out', () => { if (mode === 'drive') getOut(); else if (mode === 'drone') droneOff(); else if (mode === 'home') standUp(); }); press('use', useDeed); press('duck', duck);
   for (const [id, v] of [['up', 1], ['down', -1]]) { const e = $(id); e.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); grab(e, ev.pointerId); I.up = v; e.classList.add('on'); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, () => { if (I.up === v) I.up = 0; e.classList.remove('on'); }); }
@@ -47,13 +47,13 @@ function bindInput() {
   press('shut', shoot); press('vx', vfOff); press('lensb', nextLens);
   $('zoom').addEventListener('input', e => { const l = LENSES[lens]; zoomTo(l.a * Math.pow(l.b / l.a, e.target.value / 1000)); });
   /* drag on the picture: look around, or turn the vehicle in the menus */
-  gl.addEventListener('pointerdown', e => { if (dragId !== null || e.button) return; dragId = e.pointerId; dragX = e.clientX; dragY = e.clientY; grab(gl, dragId); });
-  gl.addEventListener('pointermove', e => { if (e.pointerId !== dragId) return; const dx = e.clientX - dragX, dy = e.clientY - dragY; dragX = e.clientX; dragY = e.clientY; dragLook(dx, dy); });
+  gl.addEventListener('pointerdown', e => { if (dragId !== null || e.button) return; dragId = e.pointerId; dragX = ex(e); dragY = ey(e); grab(gl, dragId); });
+  gl.addEventListener('pointermove', e => { if (e.pointerId !== dragId) return; const dx = ex(e) - dragX, dy = ey(e) - dragY; dragX = ex(e); dragY = ey(e); dragLook(dx, dy); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) gl.addEventListener(t, e => { if (e.pointerId === dragId) dragId = null; });
   /* viewfinder: one finger aims, two fingers zoom */
-  vf.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button,input')) return; e.preventDefault(); aims.set(e.pointerId, [e.clientX, e.clientY]); grab(vf, e.pointerId); pinch = 0; });
+  vf.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button,input')) return; e.preventDefault(); aims.set(e.pointerId, [ex(e), ey(e)]); grab(vf, e.pointerId); pinch = 0; });
   vf.addEventListener('pointermove', e => {
-    const p = aims.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (aims.size === 1) aim(dx, dy);
+    const p = aims.get(e.pointerId); if (!p) return; const dx = ex(e) - p[0], dy = ey(e) - p[1]; p[0] = ex(e); p[1] = ey(e); if (aims.size === 1) aim(dx, dy);
     else { const [a, b] = [...aims.values()], d = hyp(a[0] - b[0], a[1] - b[1]); if (pinch > 0 && d > 20) zoomTo(mm * d / pinch); pinch = d; aim(dx / 2, dy / 2); }
   });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) vf.addEventListener(t, e => { if (aims.delete(e.pointerId)) pinch = 0; });
@@ -63,7 +63,7 @@ function bindInput() {
 
   /* menus */
   $('go').addEventListener('click', () => { snd.init(); snd.ui('up'); if (!save.tut && save.stats.hunts === 0) play(); else openForecast(); });
-  $('bhom').addEventListener('click', () => { snd.init(); snd.ui('up'); goYard(); }); $('bgar').addEventListener('click', () => { snd.ui('tick'); openGarage(); }); $('balb').addEventListener('click', () => { snd.ui('tick'); openAlbum(); }); $('bset').addEventListener('click', () => { snd.ui('tick'); openSettings(); });
+  $('bhom').addEventListener('click', () => { snd.init(); snd.ui('up'); goYard(); }); $('bgar').addEventListener('click', () => { snd.ui('tick'); openGarage(); }); $('balb').addEventListener('click', () => { snd.ui('tick'); openAlbum(); }); $('bset').addEventListener('click', () => { snd.ui('tick'); openSettings(); }); $('btrn').addEventListener('click', () => { snd.init(); snd.ui('tick'); flipScreen(); });
   /* a button of the game opens a sheet on touch, and the click of that same finger then lands on the sheet: it does not count */
   let onSheet = false; addEventListener('pointerdown', e => { onSheet = !!(e.target.closest && e.target.closest('#sheet')); }, { capture: true, passive: true });
   $('sheet').addEventListener('click', e => { if (e.detail && !onSheet) return; const b = e.target.closest('[data-a]'); if (b && !b.disabled) act(b.dataset.a, b.dataset, b); }); $('big').addEventListener('click', e => { if (!e.target.closest('img')) $('big').hidden = true; });
@@ -88,6 +88,8 @@ function bindInput() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { bank(); pauseOn(); } else snd.wake(); }); addEventListener('pagehide', () => { if (inHunt()) bank(); });
 }
 
+const flipScreen = () => { save.set.turn = !save.set.turn; store(); release(); resized(); };
+
 /* everything the sheets can do */
 function act(a, d = {}, el) {
   snd.init(); if (a !== 'buy' && a !== 'chase') snd.ui(a === 'back' || a === 'menu' ? 'down' : 'tick');
@@ -102,7 +104,7 @@ function act(a, d = {}, el) {
   else if (a === 'full') { const D = document, E = D.documentElement; try { const p = D.fullscreenElement || D.webkitFullscreenElement ? (D.exitFullscreen || D.webkitExitFullscreen).call(D) : (E.requestFullscreen || E.webkitRequestFullscreen).call(E); if (p && p.then) p.then(() => sheetName === 'settings' && openSettings(), () => { el.textContent = 'Not here'; el.disabled = true; }); } catch (e) { el.textContent = 'Not here'; el.disabled = true; } }
   else if (a === 'wipe') { if (!wipe) { wipe = true; el.textContent = 'Tap again'; el.style.background = 'var(--bad)'; } else { if (hasStore) try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(ALBUM_KEY); } catch (e) { /* nothing to erase */ } if (atHome()) leaveHome(); resetSave(); album = []; staged = ''; paused = false; release(); if (mode !== 'menu') { mode = 'menu'; hunt = null; } snd.mute(false); store(); menu(); } }
   else if (a === 'set') {
-    const k = d.k, v = d.v; if (k === 'sound') { save.mute = v !== 'true'; snd.mute(save.mute); } else { save.set[k] = v === 'true' ? true : v === 'false' ? false : typeof SET0[k] === 'number' ? +v : v; if (k === 'quality') { setTier(v === 'auto' ? autoTier() : +v); if (mode === 'menu') draw(); } if (k === 'view') camFirst = true; }
+    const k = d.k, v = d.v; if (k === 'sound') { save.mute = v !== 'true'; snd.mute(save.mute); } else { save.set[k] = v === 'true' ? true : v === 'false' ? false : typeof SET0[k] === 'number' ? +v : v; if (k === 'quality') { setTier(v === 'auto' ? autoTier() : +v); if (mode === 'menu') draw(); } if (k === 'view') camFirst = true; if (k === 'turn') resized(); }
     store(); openSettings();
   }
 }

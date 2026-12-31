@@ -68,7 +68,7 @@ function init() {
   makeSky(); makeWallCloud(); rainMesh = makeRain(1500); hailMesh = makeHail(420); makeBolts(); makeGround(); makeTornado(); makeWires(); makeTruck(); makeParticles(); makeDebris(); makeTraffic(); makePeople();
   setTier(save.set.quality === 'auto' ? autoTier() : +save.set.quality);
   if (save.pend > 0) { save.money += save.pend; save.stats.earned += save.pend; save.pend = 0; store(); }
-  bindInput(); addEventListener('resize', () => { size(); camFirst = true; if (mode === 'vf') layoutVf(); layoutNotes(); });
+  bindInput(); addEventListener('resize', resized);
   $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; bank(); if (inHunt() || atHome()) pauseOn(); setTimeout(() => { if (lost) fail('The graphics chip took a break. Reload the page. Your money is safe.'); }, 6000); });
   $('gl').addEventListener('webglcontextrestored', () => { lost = false; $('loading').hidden = true; setTier(tier); cullDirty = true; if (room.id) snapWindows(); });
 }
@@ -80,6 +80,7 @@ async function boot() {
   } catch (e) { console.error(e); fail(why(e)); }
 }
 /* for tests: storm.play(), storm.step(1/30), storm.end('ok') */
+function resized() { size(); camFirst = true; if (mode === 'vf') layoutVf(); layoutNotes(); }
 window.storm = {
   step(d) { time += d; step(d); }, P, foot, drone: dr, tor, I, save, play, vfOn, vfOff, shoot, probe: dropProbe, getOut, getIn, use: useDeed, gear: useGear, nextGear, duck, yard: () => goYard(), inside: () => goInside(), get deed() { return deed ? deed.label : ''; }, get folk() { return folk; }, get gnome() { return gnome; }, get sheet() { return sheetOpen ? sheetName : ''; }, cam: () => camera(.016), end: finish, strike, forecast, menu, act, aim, look: () => { vy = bearing(); vp = .14; }, get mode() { return mode; }, get hunt() { return hunt; }, get result() { return result; }, get region() { return region; }, get tier() { return tier; }, set tier(n) { setTier(n); }, set film(v) { if (hunt) { hunt.film = v; hudNums(); } }
 };

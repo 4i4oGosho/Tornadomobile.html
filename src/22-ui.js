@@ -17,7 +17,7 @@ function hush() { sayT = sayP = 0; $('say').classList.remove('on'); if (jobsBack
 
 /* ---------- the free part of the screen: hints, awards and the co-pilot only use what the buttons leave ---------- */
 let jobsBack = 0;                                                      // seconds the contract list still had when it made room
-const rects = L => L.map(k => $(k).getBoundingClientRect()).filter(r => r.width > 0);
+const rects = L => L.map(k => screenBox($(k))).filter(r => r.width > 0);
 /* free width between the things on the left and the things on the right, centered when there is plenty */
 function span(L) { let a = safe.l + 8, b = W - safe.r - 8; for (const r of L) if (r.left + r.right < W) a = Math.max(a, r.right + 10); else b = Math.min(b, r.left - 10); const m = Math.min(W / 2 - a, b - W / 2); return m > 185 ? [W / 2 - m, W / 2 + m] : [a, b]; }
 function layoutNotes() {

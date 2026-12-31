@@ -26,7 +26,7 @@ const UP0 = { engine: 0, armor: 0, radar: 0, tires: 0, film: 0, probe: 0, tele: 
 /* gear by level, looks of the player. The numbers next to them are the highest allowed values */
 const GEAR0 = { kit: 0, helmet: 0, light: 0, rocket: 0, drone: 0, balloon: 0, tripod: 0, mast: 0 }, GEARN = { kit: 3, helmet: 1, light: 1, rocket: 3, drone: 2, balloon: 2, tripod: 1, mast: 2 };
 const LOOK0 = { jacket: 0, skin: 1, hat: 0 }, LOOKN = { jacket: 7, skin: 4, hat: 4 }, GNOMES = 14;
-const SET0 = { units: 'metric', quality: 'auto', steer: 'slider', sens: 1, assist: true, haptics: true, music: true, view: 'chase', lefty: false };
+const SET0 = { units: 'metric', quality: 'auto', steer: 'slider', sens: 1, assist: true, haptics: true, music: true, view: 'chase', lefty: false, turn: false };
 const save = {
   v: 2, money: 0, day: 1, best: 0, mute: false, rep: 0,
   up: { ...UP0 }, set: { ...SET0 }, cars: ['pickup'], car: 'pickup', paint: 0,

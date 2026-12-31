@@ -5,6 +5,21 @@ const TIERS = [
   { name: 'High',   px: 1.6,  grass: 13000, near: 44, far: 120, steps: 30, vol: .50, sh: 1536, rain: 1100, hail: 320 },
   { name: 'Ultra',  px: 2,    grass: 24000, near: 48, far: 140, steps: 42, vol: .62, sh: 2048, rain: 1500, hail: 420 }
 ];
+/* ---------- the game lies down although the phone does not ----------
+   Many phones keep the screen upright. With save.set.turn the whole page is drawn a quarter turn to the right, and the player turns the phone to the left.
+   The browser still measures the upright screen, so the size rules in the styles change sides, and touches and rectangles pass through ex, ey and screenBox */
+let turned = false;
+/* the page itself, not innerWidth: a phone widens that when something sticks out */
+const viewW = () => document.documentElement.clientWidth || innerWidth, viewH = () => document.documentElement.clientHeight || innerHeight;
+function turnScreen() {
+  const w = viewW(), h = viewH(), on = save.set.turn && w < h, B = document.body.style; if (on !== turned) {
+    turned = on; document.documentElement.classList.toggle('turned', on);
+    for (const S of document.styleSheets) for (const r of S.cssRules) if (r.media && /orientation|width|height/.test(r.media.mediaText)) r.media.mediaText = r.media.mediaText.replace(/portrait|landscape|width|height/g, w => ({ portrait: 'landscape', landscape: 'portrait', width: 'height', height: 'width' })[w]);
+  }
+  B.width = on ? h + 'px' : ''; B.height = on ? w + 'px' : ''; B.transform = on ? `translateX(${w}px) rotate(90deg)` : '';
+}
+const ex = e => turned ? e.clientY : e.clientX, ey = e => turned ? viewW() - e.clientX : e.clientY;
+function screenBox(q) { const r = q.getBoundingClientRect(); return turned ? { left: r.top, right: r.bottom, top: viewW() - r.right, bottom: viewW() - r.left, width: r.height, height: r.width } : r; }
 let tier = 1, scaleK = 1, shRT = null, W = 1, H = 1;
 const shCam = new T3.OrthographicCamera(-60, 60, 60, -60, 1, 420);
 function guessTier() {
@@ -30,7 +45,7 @@ function setTier(n) {
   rainMesh.geometry.instanceCount = q.rain; hailMesh.geometry.instanceCount = q.hail; scaleK = 1; size();
 }
 function size() {
-  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight); const q = TIERS[tier];
+  turnScreen(); W = Math.max(1, turned ? viewH() : viewW()); H = Math.max(1, turned ? viewW() : viewH()); const q = TIERS[tier];
   const px = Math.max(.5, Math.min(devicePixelRatio || 1, q.px) * scaleK);
   ren.setPixelRatio(px); ren.setSize(W, H, false); const bw = ren.domElement.width, bh = ren.domElement.height;
   U.uRes.value.set(bw, bh); const vw = Math.max(8, bw * q.vol | 0), vh = Math.max(8, bh * q.vol | 0); volRT.setSize(vw, vh); TU.uVt.value.set(1 / vw, 1 / vh);
