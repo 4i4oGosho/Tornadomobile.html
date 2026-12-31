@@ -1,0 +1,10 @@
+# сглобява се с: node build.mjs
+/index.html
+# прави се от тестовете
+/test/dev.html
+/test/out/
+# инсталирани пакети и тайни
+node_modules/
+.env*
+*.pem
+*.key

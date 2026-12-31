@@ -1,0 +1,16 @@
+// from hunt to hunt on a phone: pause, wreck, results, way home
+const L = require('./lib.cjs'), ok = L.check('flow');
+(async () => {
+  const b = await L.launch(), p = await L.open(b, { w: 390, h: 760, tag: 'flow', page: 'test/dev.html', save: { v: 2, money: 100, day: 3, tut: true, rep: 500, stats: { hunts: 2 }, set: { quality: '0' } } });
+  const ev = (f, a) => p.evaluate(f, a), wait = t => p.waitForTimeout(t), till = (f, a) => L.until(p, f, a, 15000), tap = async s => { const e = p.locator(s).first(); await e.scrollIntoViewIfNeeded(); const r = await e.boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); }, sheetIs = n => till(n => dev('sheetOpen') && dev('sheetName') === n, n), text = () => ev(() => document.getElementById('sh').textContent);
+  await tap('#go'); ok('the forecast opens', await sheetIs('forecast')); await tap('.card'); ok('a card starts the hunt', await till(() => storm.mode === 'drive')); await wait(300);
+  await tap('#pause'); ok('pause opens', await sheetIs('pause')); const t = await ev(() => storm.hunt.t); await wait(500); ok('time stands still', t === await ev(() => storm.hunt.t)); await p.shot('f1_pause');
+  await tap('[data-a=help]'); ok('how to play', await sheetIs('help')); await tap('#sh .cta'); ok('and back to the pause', await sheetIs('pause')); await tap('[data-a=cont]'); ok('the hunt goes on', await till(t => !dev('sheetOpen') && storm.hunt.t > t, t));
+  await ev(() => { storm.hunt.earn = 200; storm.end('hp'); }); ok('a wreck shows the results', await sheetIs('results') && /gave up/.test(await text())); ok('half of the money is paid, the day stays', await ev(() => storm.save.money === 200 && storm.save.day === 3), '$' + await ev(() => storm.save.money)); await p.shot('f2_wreck');
+  await tap('#sh .cta'); ok('try again opens the forecast', await sheetIs('forecast')); await tap('.card'); await till(() => storm.mode === 'drive'); await wait(300);
+  /* out of film: the camera button leads home, on the second tap */
+  await ev(() => { storm.film = 0; storm.hunt.earn = 50; }); await wait(300); await p.shot('f3_home'); await tap('#cam'); ok('without film the first tap only asks', await till(() => storm.mode === 'drive' && /Tap again to head home/.test(document.getElementById('toasts').textContent))); await wait(200);
+  await tap('#cam'); ok('the second tap goes home', await till(() => storm.mode === 'end' && storm.result.kind === 'ok')); ok('home safe', await sheetIs('results') && /Home safe/.test(await text())); ok('all of the money is paid, a new day', await ev(() => { const r = storm.result; return r.got === storm.hunt.earn && r.got >= 50 && storm.save.money === 200 + r.got && storm.save.day === 4; }), '$' + await ev(() => storm.save.money)); await p.shot('f4_safe');
+  await tap('[data-a=garage]'); ok('garage', await sheetIs('garage')); await tap('[data-a=buy]:not(:disabled)'); ok('an upgrade is bought', await till(() => Object.values(storm.save.up).some(n => n > 0) && storm.save.money < 250)); await tap('[data-a=back]'); ok('main menu', await till(() => storm.mode === 'menu' && !dev('sheetOpen')));
+  ok('no errors, no requests', !p.errors.length && !p.requests.length, p.errors.slice(0, 2).join(' | ')); ok.end(); await b.close();
+})().catch(e => { console.log('FAIL  flow:', e.message.slice(0, 500)); process.exit(1); });
