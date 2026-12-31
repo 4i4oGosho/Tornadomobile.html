@@ -15,7 +15,7 @@ function cbox(w, h, d, c = .04) {
 function prof(pts, width, bevel = .04, curve = 10) {
   const s = new T3.Shape(); let first = true;
   for (const p of pts) {
-    if (p.length > 2) s.absarc(p[0], p[1], p[2], p[3], p[4], p[5]);   // [cz, cy, radius, from, to, clockwise]
+    if (p.length > 2) { if (!s.curves.length) s.lineTo(p[0] + p[2] * cos(p[3]), p[1] + p[2] * sin(p[3])); s.absarc(p[0], p[1], p[2], p[3], p[4], p[5]); }   // [cz, cy, radius, from, to, clockwise]; without the line three.js forgets the very first point
     else if (first) s.moveTo(p[0], p[1]); else s.lineTo(p[0], p[1]);
     first = false;
   }

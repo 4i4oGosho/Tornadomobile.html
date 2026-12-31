@@ -17,12 +17,13 @@ function wheelGeo(r = .42, w = .3, style = 0) {
 }
 const lampRound = (x, y, z, r = .13) => [[cyl(r + .035, r + .035, .07, 14).rotateX(Math.PI / 2), CHROME, [x, y, z], [0, 0, 0], CR], [cyl(r, r, .09, 14).rotateX(Math.PI / 2), '#fff1d0', [x, y, z + .01], [0, 0, 0], { e: 2, g: .6 }]];
 
-/* every car: body geometry, wheel layout, lamp height, upgrade parts */
+/* every car: body geometry, wheel layout, and where the upgrade parts go. top: height of the roof, hz: note of the engine, rad: radar dome [x y z],
+   grid: hail guard [y z], scoop [x y z tilt], stack: exhausts [y z], knobby: off-road tires from the start, plated: needs no extra plates */
 const CARS = {
   pickup: {
     name: 'Old Reliable', price: 0, blurb: 'Rusty, honest, starts on the second try.', perk: 'Balanced',
     speed: 1, accel: 1, armor: 1, grip: 1, off: 1, wind: 1, film: 0, pay: 1, mass: 1,
-    wheel: { r: .42, w: .3, x: .84, zf: 1.66, zr: -1.60 }, len: 2.75, dome: [0, 1.32, -1.25], eye: [-.36, 1.62, .1],
+    wheel: { r: .42, w: .3, x: .84, zf: 1.66, zr: -1.60 }, len: 2.75, dome: [0, 1.32, -1.25], eye: [-.36, 1.62, .1], top: 1.95, hz: 33, grid: [0, 0], scoop: [0, 1.15, 1.75, .05], stack: [0, 0],
     body: () => mk([
       [prof([[-2.62, .55], arch(-1.60, .42, .53), arch(1.66, .42, .53), [2.6, .52], [2.66, .72], [2.64, 1.02], [2.5, 1.1], [.98, 1.17], [-.60, 1.17], [-.60, .93], [-2.62, .93]], 1.84, .05), PAINTW, [0, 0, 0], [0, 0, 0], PT],
       /* bed */ [cbox(.13, .36, 2.06, .03), PAINTW, [.87, 1.06, -1.62], [0, 0, 0], PT], [cbox(.13, .36, 2.06, .03), PAINTW, [-.87, 1.06, -1.62], [0, 0, 0], PT], [cbox(1.62, .44, .1, .03), PAINTW, [0, 1.02, -2.6], [0, 0, 0], PT], [box(1.62, .05, 1.96), '#262b2c', [0, .95, -1.6]], [box(1.6, .32, .06), '#1c2122', [0, 1.08, -.64]],
@@ -44,7 +45,7 @@ const CARS = {
   van: {
     name: 'Channel 6 Van', price: 1800, blurb: 'Satellite dish, snacks, and a contract with the evening news.', perk: '+4 frames, photos pay 20% more',
     speed: .93, accel: .88, armor: 1, grip: .95, off: .85, wind: 1.2, film: 4, pay: 1.2, mass: 1.2,
-    wheel: { r: .39, w: .28, x: .88, zf: 1.72, zr: -1.62 }, len: 2.8, dome: null, eye: [-.4, 1.75, 1.0],
+    wheel: { r: .39, w: .28, x: .88, zf: 1.72, zr: -1.62 }, len: 2.8, dome: null, eye: [-.4, 1.75, 1.0], top: 2.45, hz: 29, rad: [0, 2.42, -.45], grid: [.42, .35], scoop: [0, 1.12, 2.22, .05],
     body: () => mk([
       [prof([[-2.66, .5], arch(-1.62, .39, .48), arch(1.72, .39, .48), [2.62, .48], [2.7, .66], [2.66, .98], [2.45, 1.12], [1.55, 1.32], [.98, 2.18], [.72, 2.28], [-2.52, 2.28], [-2.68, 2.14]], 1.92, .07), PAINTW, [0, 0, 0], [0, 0, 0], PT],
       [box(1.64, .02, .98), GLASS, [0, 1.757, 1.275], [.985, 0, 0], GL_], ...[1, -1].flatMap(s => [[poly([[0, 0], [.98, 0], [.42, .74], [0, .74]], .03).rotateY(-Math.PI / 2), GLASS, [s * .965, 1.33, .52], [0, 0, 0], GL_], [box(.03, .56, 1.0), GLASS, [s * .965, 1.70, -.42], [0, 0, 0], GL_], [box(.015, 1.5, .02), DARK, [s * .966, 1.35, .46]], [box(.015, 1.5, .02), DARK, [s * .966, 1.35, -1.0]],
@@ -57,7 +58,7 @@ const CARS = {
   dune: {
     name: 'Dune Runner', price: 3800, blurb: 'Roofs are for people without ambition.', perk: 'Fast off-road, sharp handling',
     speed: 1.08, accel: 1.3, armor: .85, grip: 1.15, off: 1.38, wind: .95, film: 0, pay: 1, mass: .9,
-    wheel: { r: .52, w: .38, x: .92, zf: 1.32, zr: -1.28 }, len: 2.3, dome: null, eye: [-.36, 1.75, -.1],
+    wheel: { r: .52, w: .38, x: .92, zf: 1.32, zr: -1.28 }, len: 2.3, dome: null, eye: [-.36, 1.75, -.1], top: 2.05, hz: 47, knobby: 1, rad: [0, 1.61, -1.2], grid: [.06, 0], scoop: [0, 1.27, 1.45, .05], stack: [.1, 0],
     body: () => { const c = '#23292b', L = [
       [prof([[-1.98, .78], arch(-1.28, .56, .66), arch(1.32, .56, .66), [2.0, .82], [2.06, 1.0], [2.0, 1.22], [.86, 1.32], [.80, 1.02], [-.62, 1.02], [-.70, 1.30], [-1.98, 1.30]], 1.46, .05), PAINTW, [0, 0, 0], [0, 0, 0], PT],
       [box(1.42, .04, 1.4), '#1b2021', [0, .92, .08]], [cbox(1.3, .16, .3, .04), '#1b2021', [0, 1.28, .72]], [box(1.36, .56, .03), GLASS, [0, 1.62, .78], [-.28, 0, 0], GL_], [box(1.44, .06, .05), c, [0, 1.90, .70]], [cyl(.17, .17, .03, 14), DARK, [-.36, 1.42, .52], [1.15, 0, 0]],
@@ -69,7 +70,7 @@ const CARS = {
   anvil: {
     name: 'The Anvil', price: 9500, blurb: 'Four tons of steel plate. Drop the anchors and let it come to you.', perk: 'Heavy armor and storm anchors',
     speed: .96, accel: .82, armor: .55, grip: 1.05, off: .95, wind: .42, film: 2, pay: 1, mass: 1.8, anchor: true,
-    wheel: { r: .50, w: .40, x: .94, zf: 1.80, zr: -1.62 }, len: 3.0, dome: null, eye: [0, 2.0, .3],
+    wheel: { r: .50, w: .40, x: .94, zf: 1.80, zr: -1.62 }, len: 3.0, dome: null, eye: [0, 2.0, .3], top: 2.5, hz: 25, knobby: 1, plated: 1, rad: [0, 2.02, -1.7], scoop: [0, 1.27, 2.05, .28], stack: [0, -1.35],
     body: () => { const st = { p: 1, g: .42 }, L = [
       [prof([[-2.9, .62], arch(-1.62, .50, .60), arch(1.80, .50, .60), [2.86, .60], [3.02, .82], [2.9, 1.08], [1.52, 1.40], [.86, 2.02], [-1.6, 2.10], [-2.72, 1.52], [-2.96, 1.1]], 2.02, .12), PAINTW, [0, 0, 0], [0, 0, 0], st],
       [box(1.5, .02, .74), GLASS, [0, 1.718, 1.198], [.755, 0, 0], GL_], [box(.07, .035, .8), '#6d7472', [0, 1.722, 1.20], [.755, 0, 0]], ...[-.5, .5].map(x => [box(.05, .03, .8), '#6d7472', [x, 1.722, 1.20], [.755, 0, 0]]), ...[1, -1].flatMap(s => [[box(.03, .26, .62), GLASS, [s * 1.015, 1.72, .42], [0, 0, 0], GL_], [box(.03, .2, .5), GLASS, [s * 1.015, 1.74, -.5], [0, 0, 0], GL_], [box(.03, .98, .03), DARK, [s * 1.013, 1.4, .92]], [box(.03, .98, .03), DARK, [s * 1.013, 1.4, -.02]],

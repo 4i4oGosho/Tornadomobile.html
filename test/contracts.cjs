@@ -27,7 +27,7 @@ const inPage = () => {
   const money = async () => {
     const p = await open('money', { up: { film: 0 } }); pages.push(p); await p.evaluate(inPage);
     const r = await p.evaluate(() => {
-      const o = {}, { save, tor } = storm, sum = () => storm.hunt.shots.reduce((a, s) => a + s.v, 0); const one = (ef, d, how) => { T.start('touch', { ef }); T.up(); T.until(() => tor.ef > ef - .6, 60); T.at(d); if (how) how(); T.photo(); return storm.hunt.shots[0].v; };
+      const o = {}, { save, tor } = storm, sum = () => storm.hunt.shots.reduce((a, s) => a + s.v, 0); const one = (ef, d, how) => { T.start('touch', { ef }); T.up(); T.until(() => tor.ef > ef - .6, 60); dev('nextL = 1e9; for (const b of bolts) b.t = 0'); T.at(d); if (how) how(); T.photo(); return storm.hunt.shots[0].v; };
       o.near = one(3.4, 120); o.far = one(3.4, 330); o.strong = one(4.8, 330); o.bolt = one(3.4, 330, () => storm.strike(tor.x + 20, tor.z));
       T.start('touch'); T.up(); T.at(200); T.photo(); T.photo(); o.repeat = storm.hunt.shots[1].v < storm.hunt.shots[0].v * .6; const earn = storm.hunt.earn, m = save.money, day = save.day; o.adds = earn === sum() + 100; storm.end('ok'); o.home = save.money === m + Math.round(earn) && save.day === day + 1;
       T.start('touch'); T.up(); T.at(200); T.photo(); const e2 = storm.hunt.earn, m2 = save.money; storm.end('fly'); o.half = save.money === m2 + Math.round(e2 / 2); storm.menu();

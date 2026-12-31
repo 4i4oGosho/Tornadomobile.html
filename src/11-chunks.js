@@ -17,7 +17,7 @@ function chunk(cx, cz) {
     c.push(e); return e;
   };
   const p = (m = 20) => m + r() * (CELL - 2 * m), face = (k, d) => k === 'u' ? Math.atan2(-d, 0) : d > 0 ? Math.PI : 0;
-  region.gen({ add, r, p, F, cx, cz, U0, V0, su, sv, uc, vc, face, h: (a, b) => hash2(a, b, seed), c });
+  region.gen({ add, r, p, F, cx, cz, U0, V0, su, sv, uc, vc, face, h: (a, b) => hash2(a, b, seed), c }); addCellars(c, add); addHome(c, cx, cz);
   /* power poles follow the paved roads */
   if (region.poles) {
     if (!(cx & 1) && !(region.coast && cx < 0)) for (let i = 0; i < 4; i++) add('pole', U0 + 10.8, V0 + 25 + i * 50, 0, 1, { road: 0, pu: U0 + 10.8, pv: V0 + 25 + i * 50 });

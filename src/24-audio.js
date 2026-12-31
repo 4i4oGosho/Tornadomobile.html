@@ -31,7 +31,9 @@ const snd = (() => {
     const p = q.tp = pan(wlp); q.tg = gain(0, p.node); q.tf = filt('lowpass', 170, .7, q.tg); q.tt = gain(.8, q.tf); loop(brown, q.tt, .8); q.lfo = osc('sine', 5.2, gain(.32, q.tt.gain)); q.t2 = gain(0, p.node); loop(noise, filt('bandpass', 260, .7, q.t2), .5);
     q.ng = gain(0, wlp); loop(noise, filt('highpass', 2300, .3, q.ng)); q.n2 = gain(0, wlp); loop(noise, filt('bandpass', 620, .6, q.n2));
     /* low drone, louder when the storm is close */
-    q.dg = gain(0, mus); q.df = filt('lowpass', 210, 1, q.dg); q.d1 = osc('sawtooth', 55, gain(.3, q.df)); q.d2 = osc('sawtooth', 55.35, gain(.3, q.df)); q.d3 = osc('triangle', 82.4, gain(.35, q.df)); L = q;
+    q.dg = gain(0, mus); q.df = filt('lowpass', 210, 1, q.dg); q.d1 = osc('sawtooth', 55, gain(.3, q.df)); q.d2 = osc('sawtooth', 55.35, gain(.3, q.df)); q.d3 = osc('triangle', 82.4, gain(.35, q.df));
+    /* drone: four small propellers, a little out of tune with each other */
+    q.qg = gain(0, wlp); q.qf = filt('bandpass', 760, .8, q.qg); q.q1 = osc('sawtooth', 176, gain(.6, q.qf)); q.q2 = osc('sawtooth', 180, gain(.6, q.qf)); L = q;
     makePlucks();
   }
   /* ---------- a plucked string (Karplus-Strong), rendered once per note ---------- */
@@ -57,16 +59,17 @@ const snd = (() => {
   /* ---------- engine, wind, storm: called every frame ---------- */
   let rpm = 0, gear = 1, tU = 0;
   function update(dt) {
-    if (!A || !L || A.state !== 'running') return; if ((tU -= dt) > 0) return; tU = .05; const q = L, live = (mode === 'drive' || mode === 'vf') && !paused, vf = mode === 'vf', v = abs(P.v || 0), d = dT();
+    if (!A || !L || A.state !== 'running') return; if ((tU -= dt) > 0) return; tU = .05; const q = L, live = inHunt() && !paused, vf = mode === 'vf', v = abs(P.v || 0), S = seer(), d = dT(S), ins = me === P ? 1 : clamp(1 - hyp(P.x - S.x, P.z - S.z) / 45, 0, 1) * .4;
     /* four gears; the note falls at every change */
     const G = [0, 9, 17, 26, 60]; if (v > G[gear] && gear < 4) gear++; if (gear > 1 && v < G[gear - 1] * .78) gear--; const lo = gear === 1 ? 0 : G[gear - 1] * .7, hi = gear === 4 ? 44 : G[gear], want = clamp((v - lo) / (hi - lo), 0, 1.1) * .75 + (I.g ? .16 : 0); rpm += (want - rpm) * .35;
-    const base = { pickup: 33, van: 29, dune: 47, anvil: 25 }[carId.split(',')[0]] || 33, f = base * (1 + rpm * 2.1), lvl = live && !P.fly && P.hp > 0 ? (vf ? .035 : .07 + rpm * .08 + (I.g ? .06 : 0)) : P.fly && live ? .06 : 0;
+    const f = (carC.hz || 33) * (1 + rpm * 2.1), lvl = (live && !P.fly && P.hp > 0 ? (vf ? .035 : .07 + rpm * .08 + (I.g ? .06 : 0)) : P.fly && live ? .06 : 0) * ins;
     ramp(q.o1.frequency, f); ramp(q.o2.frequency, f * 1.008); ramp(q.o3.frequency, f * .5); ramp(q.ef.frequency, 260 + rpm * 900 + (I.g ? 700 : 0)); ramp(q.eg.gain, lvl); ramp(q.ei.gain, .05 + (I.g ? .12 : 0) + rpm * .08);
-    const gnd = live && !P.air && !P.fly && !vf ? clamp(v / 34, 0, 1) : 0; ramp(q.rg.gain, gnd * (P.surf === 2 ? .10 : .22)); ramp(q.rf.frequency, P.surf === 2 ? 700 + v * 14 : 260 + v * 9); ramp(q.sg.gain, live && !vf && P.surf === 2 ? skid * .10 : 0, .05);
-    const st = live ? 1 : mode === 'end' ? .5 : mode === 'menu' ? .4 : 0, w = clamp((P.wind || 0) / 26, 0, 1), gust = .7 + .3 * sin(time * .9) * sin(time * .37 + 1); ramp(q.wg.gain, st * (.035 + w * .30 + gnd * .05) * gust, .2); ramp(q.wf.frequency, 300 + w * 520 + v * 8, .3); ramp(q.hg.gain, st * w * w * .20 * gust, .2); ramp(q.hf.frequency, 620 + w * 700 + 160 * sin(time * 1.7), .3);
-    const near = tor.g > .3 ? Math.pow(clamp(1 - (d - tor.r) / 640, 0, 1), 2) * clamp(.3 + tor.ef * .2, 0, 1.25) * tor.g : 0; ramp(q.tg.gain, st * near * 1.5, .3); ramp(q.t2.gain, st * near * near * .55, .3); ramp(q.tf.frequency, 110 + near * 210, .4); const h = mode === 'vf' ? vy : P.h; q.tp.set(-sin(wrapA(bearing() - h)) * .75);
-    const r = U.uRain.value, stg = live ? 1 : .35; ramp(q.ng.gain, stg * r * .16, .3); ramp(q.n2.gain, stg * r * .11, .3);
-    ramp(wlp.frequency, vf ? 1050 : 18000, .1); ramp(world.gain, paused_ || document.hidden ? 0 : 1, .05); ramp(mus.gain, save.set.music && !paused_ ? (vf ? .5 : live ? 1.1 : 1.7) : 0, .3); music(live, near, d);
+    const gnd = live && me === P && !P.air && !P.fly && !vf ? clamp(v / 34, 0, 1) : 0; ramp(q.rg.gain, gnd * (P.surf === 2 ? .10 : .22)); ramp(q.rf.frequency, P.surf === 2 ? 700 + v * 14 : 260 + v * 9); ramp(q.sg.gain, live && !vf && P.surf === 2 ? skid * .10 : 0, .05);
+    const st = live ? (foot.shel ? .45 : 1) : mode === 'end' || mode === 'yard' ? .5 : mode === 'menu' ? .4 : mode === 'home' ? .1 : 0, w = live ? clamp((S.wind || 0) / 26, 0, 1) : 0, gust = .7 + .3 * sin(time * .9) * sin(time * .37 + 1); ramp(q.wg.gain, st * (.035 + w * .30 + gnd * .05) * gust, .2); ramp(q.wf.frequency, 300 + w * 520 + v * 8, .3); ramp(q.hg.gain, st * w * w * .20 * gust, .2); ramp(q.hf.frequency, 620 + w * 700 + 160 * sin(time * 1.7), .3);
+    const near = tor.g > .3 ? Math.pow(clamp(1 - (d - tor.r) / 640, 0, 1), 2) * clamp(.3 + tor.ef * .2, 0, 1.25) * tor.g : 0; ramp(q.tg.gain, st * near * 1.5, .3); ramp(q.t2.gain, st * near * near * .55, .3); ramp(q.tf.frequency, 110 + near * 210, .4); const h = mode === 'vf' ? vy : S === foot ? foot.yaw : S.h; q.tp.set(-sin(wrapA(bearing(S) - h)) * .75);
+    ramp(q.qg.gain, live && dr.out ? (S === dr ? .055 : .05 * clamp(1 - hyp(dr.x - S.x, dr.z - S.z) / 70, 0, 1)) : 0, .1); const hum = 176 + (dr.v || 0) * 3.2 + clamp(dr.vy || 0, -8, 8) * 5; ramp(q.q1.frequency, hum); ramp(q.q2.frequency, hum * 1.021); if (mode === 'yard' && Math.random() < .035) chirp();
+    const r = mode === 'yard' || mode === 'home' ? 0 : U.uRain.value, stg = live ? (foot.shel ? .4 : 1) : .35; ramp(q.ng.gain, stg * r * .16, .3); ramp(q.n2.gain, stg * r * .11, .3);
+    ramp(wlp.frequency, vf ? 1050 : 18000, .1); ramp(world.gain, paused_ || document.hidden ? 0 : 1, .05); ramp(mus.gain, save.set.music && !paused_ ? (vf ? .5 : live ? 1.1 : mode === 'home' ? (tvOn() ? .12 : .8) : 1.7) : 0, .3); music(live, near, d);
   }
   /* ---------- music: a slow guitar in the menus, a drone and a pulse near the storm ---------- */
   const CH = [[40, 47, 52, 55, 59, 64], [48, 52, 55, 60, 64, 67], [43, 50, 55, 59, 62, 67], [45, 52, 57, 60, 64, 69]], PAT = [0, 3, 2, 4, 1, 3, 5, 4], CHD = [[40, 47, 52, 55, 59], [40, 48, 52, 55, 60], [45, 52, 57, 60, 64], [43, 50, 55, 59, 62]];
@@ -79,6 +82,7 @@ const snd = (() => {
       nextNote += step; if (++beat % 8 === 0) bar++;
     }
   }
+  function chirp() { const f = 2600 + Math.random() * 1500, n = 1 + (Math.random() * 4 | 0); for (let i = 0; i < n; i++) tone({ f: f * (1 + i * .03), f2: f * 1.35, v: .012 + Math.random() * .012, a: .006, d: .05, t: i * .11 }); }
   function thump(t, v, f) { t = Math.max(t, now()); const o = A.createOscillator(), g = A.createGain(); o.frequency.setValueAtTime(f * 1.8, t); o.frequency.exponentialRampToValueAtTime(f, t + .06); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + .34); o.connect(g); g.connect(mus); o.start(t); o.stop(t + .4); }
 
   return {
@@ -104,6 +108,20 @@ const snd = (() => {
     radio() { burst({ type: 'bandpass', f: 1900, q: 1.4, v: .07, a: .004, d: .07, to: uib }); tone({ type: 'square', f: 990, v: .014, a: .002, d: .05, t: .06, to: uib }); },
     award() { [523, 659, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f, v: .13, a: .004, d: .34, t: .1 + i * .09, to: uib, echo: .2 })); },
     buy() { burst({ type: 'bandpass', f: 900, q: 2, v: .3, a: .001, d: .06, to: uib }); burst({ type: 'bandpass', f: 1500, q: 2, v: .3, a: .001, d: .06, t: .09, to: uib }); for (const [f, t] of [[988, .2], [1319, .27]]) tone({ type: 'triangle', f, v: .14, d: .3, t, to: uib, echo: .15 }); },
+    /* on foot. sf: 2 paved or wooden floor, 1 dirt, 0 field, -1 water */
+    step(sf, v) { const k = clamp(.07 + v * .03, .06, .26); if (sf < 0) { burst({ type: 'bandpass', f: 900, f2: 380, q: .8, v: k * 1.4, a: .012, d: .17 }); return; } burst({ type: 'bandpass', f: sf === 2 ? 1500 : sf === 1 ? 760 : 2100, f2: sf === 2 ? 600 : 330, q: .9, v: k * (sf === 0 ? .8 : 1), a: .002, d: sf === 0 ? .11 : .06, rate: .9 + Math.random() * .2 }); tone({ f: 112, f2: 56, v: k * .8, a: .002, d: .07 }); },
+    door() { burst({ type: 'bandpass', f: 1500, q: 2.5, v: .26, a: .001, d: .04 }); burst({ buf: brown, f: 420, f2: 90, v: .8, a: .004, d: .2, t: .13 }); burst({ type: 'bandpass', f: 820, q: 1.2, v: .28, a: .001, d: .06, t: .13 }); },
+    cellar() { tone({ type: 'sawtooth', f: 92, f2: 148, v: .035, a: .08, d: .5, vib: 9, lp: 900 }); burst({ buf: brown, f: 300, f2: 60, v: 1, a: .004, d: .34, t: .52, echo: .25 }); burst({ type: 'bandpass', f: 640, q: 1.4, v: .3, a: .001, d: .09, t: .52 }); },
+    rattle() { for (let i = 0; i < 4; i++) burst({ type: 'bandpass', f: 500 + Math.random() * 500, q: 3, v: .28, a: .002, d: .06, t: i * .07 + Math.random() * .03 }); },
+    rocket() { burst({ type: 'bandpass', f: 320, f2: 2300, q: .7, v: .9, a: .02, d: 1.3 }); burst({ buf: brown, f: 640, f2: 110, v: 1, a: .006, d: 1.5, echo: .3 }); },
+    whoop() { tone({ f: 240, f2: 720, v: .14, a: .03, d: .5, echo: .2 }); burst({ type: 'highpass', f: 2600, v: .12, a: .05, d: .4 }); },
+    drone(on) { for (let i = 0; i < 3; i++) tone({ type: 'square', f: on ? 880 + i * 220 : 1320 - i * 220, v: .025, a: .002, d: .06, t: i * .09, to: uib }); },
+    bark() { for (const t of [0, .19]) { tone({ type: 'sawtooth', f: 430, f2: 190, v: .16, a: .006, d: .11, t, lp: 1500 }); burst({ type: 'bandpass', f: 900, f2: 480, q: 1.2, v: .22, a: .004, d: .09, t }); } },
+    beep(f = 1200, v = .03) { tone({ type: 'square', f, v, a: .002, d: .05, to: uib }); },
+    snore() { for (let i = 0; i < 2; i++) { burst({ buf: brown, type: 'bandpass', f: 180, f2: 320, q: 2.5, v: .7, a: .5, d: .5, t: i * 1.5 }); burst({ type: 'bandpass', f: 900, f2: 1500, q: 1.5, v: .05, a: .3, d: .4, t: i * 1.5 + .85 }); } },
+    /* the TV talks without words. k: talk, blip, static, whistle, click */
+    tv(k, f) { if (k === 'talk') { const p = f || 150; tone({ type: 'sawtooth', f: p * (.9 + Math.random() * .3), f2: p * (.8 + Math.random() * .4), v: .03, a: .012, d: .07 + Math.random() * .06, lp: 700 + Math.random() * 900, to: uib }); } else if (k === 'static') burst({ type: 'highpass', f: 1800, v: .05, a: .01, d: .22, to: uib }); else if (k === 'click') { burst({ type: 'bandpass', f: 2600, q: 2, v: .18, a: .001, d: .025, to: uib }); burst({ type: 'highpass', f: 2600, v: .05, a: .01, d: .16, t: .03, to: uib }); } else tone({ type: k === 'whistle' ? 'sine' : 'square', f: f || 660, f2: k === 'whistle' ? (f || 660) * .5 : undefined, v: k === 'whistle' ? .06 : .035, a: .003, d: k === 'whistle' ? .3 : .08, to: uib }); },
+    strum(n) { if (!A || A.state !== 'running') return; ramp(mus.gain, 1.7, .02); CH[n & 3].forEach((m, i) => pluck(m, now() + i * .035, .22)); },
     /* the county siren: slow, rising, far away */
     sirens(d) { if (!A || now() - sirenT < 60) return; sirenT = now(); const v = clamp(70 / (d + 300), .03, .11); for (const f of [1, 1.19]) { const o = A.createOscillator(), g = A.createGain(), b = A.createBiquadFilter(), T = now() + 1; o.type = 'sawtooth'; b.type = 'lowpass'; b.frequency.value = 850; o.frequency.setValueAtTime(190 * f, T); g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(v, T + 2.5); for (let i = 0; i < 3; i++) { o.frequency.linearRampToValueAtTime(455 * f, T + 3 + i * 6); o.frequency.linearRampToValueAtTime(300 * f, T + 6 + i * 6); } g.gain.setValueAtTime(v, T + 15); g.gain.linearRampToValueAtTime(0, T + 20); o.connect(b); b.connect(g); g.connect(wlp); const e = A.createGain(); e.gain.value = .5; g.connect(e); e.connect(echoIn); o.start(T); o.stop(T + 20.2); } },
     end(ok) { paused_ = false; const N = ok ? [523, 659, 784, 988, 1047] : [392, 349, 311, 233]; N.forEach((f, i) => tone({ type: 'triangle', f, v: .13, a: .006, d: ok ? .5 : .6, t: (ok ? .15 : .5) + i * (ok ? .11 : .24), to: uib, echo: .3 })); }

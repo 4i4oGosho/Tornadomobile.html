@@ -136,7 +136,7 @@ function makeGrass(q) {
     for (let i = 0; i < n; i++) { s[i * 4] = ((i % side) + r()) / side; s[i * 4 + 1] = ((i / side | 0) + r()) / side; s[i * 4 + 2] = r(); s[i * 4 + 3] = r(); }
     g.setAttribute('sd', new T3.InstancedBufferAttribute(s, 4)); g.instanceCount = n;
     const m = new T3.Mesh(g, mat(
-      `attribute vec2 k,co;attribute vec4 sd;uniform float uS,uK;uniform vec2 uFw;uniform vec4 uG0[8],uG1[8],uG2[8];varying vec3 c,w;
+      `attribute vec2 k,co;attribute vec4 sd;uniform float uS,uK;uniform vec2 uFw;uniform vec3 uFt;uniform vec4 uG0[8],uG1[8],uG2[8];varying vec3 c,w;
 void main(){vec2 o=uEye.xz+uFw*uS*.36;vec2 b=o+uS*(fract(sd.xy-o/uS)-.5);float D=distance(b,o)/(uS*.5);
  vec4 cp=projectionMatrix*viewMatrix*vec4(b.x,uEye.y-2.,b.y,1.);if(abs(cp.x)>cp.w*1.15+3.||cp.w<-2.){gl_Position=vec4(0.,0.,9.,1.);c=vec3(0.);w=vec3(0.);return;}
  vec2 q=warp(b);vec4 fd=texture2D(tF,(floor(q/200.)+.5)/64.);int t=int(fd.r*255.+.5);vec2 r=roads(q);
@@ -146,6 +146,8 @@ void main(){vec2 o=uEye.xz+uFw*uS*.36;vec2 b=o+uS*(fract(sd.xy-o/uS)-.5);float D
  float hh=G.a*(.7+.6*sd.z)*smoothstep(6.6,8.,r.x)*smoothstep(3.6,4.4,r.y)*(1.-smoothstep(.78,1.,D))*step(sd.w,T.a);
  if(uHl.z>.5)hh*=smoothstep(-42.,-30.,q.x);
  hh*=1.-smoothstep(.2,.5,texture2D(tS,b/2048.).r);
+ /* on foot: nothing tall between the camera and the walker */
+ vec2 ab=uFt.xy-uEye.xz,ap=b-uEye.xz;float cl=mix(1.,.16+.84*smoothstep(.7,2.7,length(ap-ab*clamp(dot(ap,ab)/max(dot(ab,ab),.01),0.,1.))),uFt.z);hh*=cl;
  if(hh<.03){gl_Position=vec4(0.,0.,9.,1.);c=vec3(0.);w=vec3(0.);return;}
  vec2 pe=abs(b-uEye.xz);float tr=texture2D(tM,b/96.).r*(1.-smoothstep(38.,46.,max(pe.x,pe.y)));
  vec3 p=position;p.xz=rot(sd.z*6.28)*p.xz*uK*(.75+.5*sd.w);p.y*=hh;vec3 g0=vec3(b.x,hgt(b),b.y);
@@ -154,7 +156,7 @@ void main(){vec2 o=uEye.xz+uFw*uS*.36;vec2 b=o+uS*(fract(sd.xy-o/uS)-.5);float D
  float gu=texture2D(tN,b*.006-uWind.xy*uT*.055).r,fl=sin(uT*(5.+3.*sd.w)+sd.z*40.+b.x*.6)*.10;
  vec2 dp=(uWind.xy*uWind.z*(gu*1.25-.15+fl)+(tt*.8+vec2(-tt.y,tt.x)*.7)*pull*(.8+fl*2.))*k.x*k.x*hh*.95;
  p.xz+=dp;p.y=max((p.y-length(dp)*.42)*(1.-tr*.86),.02);vec3 P=g0+p;
- if(k.y>.5)P+=(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*co.x*(H.a<.09?.42:1.)+vec3(0.,1.,0.)*co.y*(H.a<.09?1.9:.95))*H.a*(.7+.6*sd.z);
+ if(k.y>.5)P+=(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*co.x*(H.a<.09?.42:1.)+vec3(0.,1.,0.)*co.y*(H.a<.09?1.9:.95))*H.a*(.7+.6*sd.z)*cl;
  w=P;float sh=shadow(g0+vec3(0.,.3,0.));
  vec3 tip=mix(G.rgb,G.rgb*vec3(1.12,1.02,.8),sd.w)*(.8+.4*fd.b);
  c=k.y>1.5?H.rgb*.28:k.y>.5?H.rgb:mix(T.rgb*.62,tip,k.x*(.15+.85*k.x));
@@ -162,7 +164,7 @@ void main(){vec2 o=uEye.xz+uFw*uS*.36;vec2 b=o+uS*(fract(sd.xy-o/uS)-.5);float D
  float back=pow(max(dot(normalize(P-uEye),uSunD),0.),4.);c=c*li*(.72+.45*gu)+c*uSunC*back*.30*k.x*sh;
  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
       `varying vec3 c,w;void main(){gl_FragColor=vec4(grade(fogit(c,w,uFog)),1.);}`,
-      { side: T3.DoubleSide }, { uS: { value: size }, uK: { value: scale }, uFw: U.uFw = U.uFw || { value: new T3.Vector2(0, 1) } }));
+      { side: T3.DoubleSide }, { uS: { value: size }, uK: { value: scale }, uFw: U.uFw = U.uFw || { value: new T3.Vector2(0, 1) }, uFt: U.uFt = U.uFt || { value: new V3() } }));
     m.frustumCulled = false; m.renderOrder = 30; scene.add(m); grass.push(m);
   }
 }

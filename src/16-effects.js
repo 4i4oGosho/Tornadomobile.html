@@ -47,7 +47,7 @@ function toss(k, x, z, s, col, amb, y = 0) {
 function burst(o, n) { const t = TYPES[o.k], c = t.deb || ['#77695a']; for (let i = 0; i < n; i++) toss('bit', o.x + (R() - .5) * 6, o.z + (R() - .5) * 6, .35 + R() * (t.big ? 1.5 : .7), c[R() * c.length | 0], false, R() * (t.big ? Math.min(t.h, 12) : 2)); if (o.c && t.big) for (let i = 0; i < n / 3; i++) toss('bit', o.x, o.z, .5 + R() * 1.4, o.c, false, R() * 6); }
 function clearDebris() { for (const k in debris) { debris[k].L.forEach(d => { d.l = 0; }); debris[k].m.count = 0; } parts.forEach(p => { p.l = 0; }); }
 function debrisStep(dt) {
-  const base = groundAt(tor.x, tor.z), live = mode === 'drive' || mode === 'vf';
+  const base = groundAt(tor.x, tor.z), live = inHunt();
   for (const k in debris) {
     const D = debris[k]; let n = 0;
     for (const d of D.L) {
@@ -57,12 +57,13 @@ function debrisStep(dt) {
         const px = d.x, pz = d.z; d.x = tor.x + cos(d.a) * d.r; d.z = tor.z + sin(d.a) * d.r; g = groundAt(d.x, d.z); d.y = Math.max(g, base - 2) + Math.max(.2, d.h);
         if (d.h < 0) { if (R() < .4 && k === 'bit' && !d.amb) { d.mode = 2; d.l = 7; d.y = g + .06; } else d.l = 0; }
         else if (!d.amb && d.h < 34 && d.t > .8 && R() < dt * .13 && dt > 0) { d.mode = 1; d.vx = clamp((d.x - px) / dt, -34, 34) * .8 + cos(d.a) * 9; d.vz = clamp((d.z - pz) / dt, -34, 34) * .8 + sin(d.a) * 9; d.vy = 3 + R() * 5; d.l = 9; }
-      } else if (d.mode === 1) { d.vy -= 12 * dt; d.x += d.vx * dt; d.z += d.vz * dt; d.y += d.vy * dt; g = groundAt(d.x, d.z); if (d.y < g + .1) { d.y = g + .08; if (d.vy < -7 && k !== 'bit') { d.vy *= -.35; d.vx *= .6; d.vz *= .6; } else { d.mode = 2; d.l = 6; } if (hyp(d.x - P.x, d.z - P.z) < 60) for (let i = 0; i < 3; i++) puff('dust', d.x, d.y, d.z, (R() - .5) * 5, 1 + R() * 2, (R() - .5) * 5); } }
+      } else if (d.mode === 1) { d.vy -= 12 * dt; d.x += d.vx * dt; d.z += d.vz * dt; d.y += d.vy * dt; g = groundAt(d.x, d.z); if (d.y < g + .1) { d.y = g + .08; if (d.vy < -7 && k !== 'bit') { d.vy *= -.35; d.vx *= .6; d.vz *= .6; } else { d.mode = 2; d.l = 6; } if (hyp(d.x - me.x, d.z - me.z) < 60) for (let i = 0; i < 3; i++) puff('dust', d.x, d.y, d.z, (R() - .5) * 5, 1 + R() * 2, (R() - .5) * 5); } }
       else g = d.y;
       const sp = d.mode === 2 ? 0 : 1; if (sp) d.w += dt * 4 * d.v; const f = d.l < .6 && d.mode === 2 ? d.l / .6 : 1, s = d.s * f;
       if (d.mode === 2) _q.setFromEuler(_e.set(0, d.w, k === 'bit' ? 0 : 1.3)); else _q.setFromEuler(_e.set(d.w * 1.2, d.w * .7, d.w * .9));
       D.m.setMatrixAt(n, _m.compose(_p.set(d.x, d.y, d.z), _q, _s.set(s * d.sx, s, s * d.sz))); if (d.c && D.m.instanceColor) D.m.instanceColor.setXYZ(n, d.c.r, d.c.g, d.c.b); n++;
-      if (live && !P.fly && d.mode < 2 && abs(d.y - P.y - 1) < 2.1 && hyp(d.x - P.x, d.z - P.z) < 2.1 + (k === 'bit' ? 0 : 1.2)) { d.l = 0; const big = k !== 'bit'; hurt(big ? 16 : 3.5 + d.s * 2.6, 'debris'); shake = Math.max(shake, .9); snd.hit(900, .25, big ? 2 : 1.2); for (let i = 0; i < 5; i++) puff('spark', d.x, d.y, d.z, (R() - .5) * 8, R() * 5, (R() - .5) * 8, SPARKV); }
+      if (live && !P.fly && d.mode < 2 && abs(d.y - P.y - 1) < 2.1 && hyp(d.x - P.x, d.z - P.z) < 2.1 + (k === 'bit' ? 0 : 1.2)) { d.l = 0; const big = k !== 'bit'; hurt(big ? 16 : 3.5 + d.s * 2.6, 'debris'); if (me === P) shake = Math.max(shake, .9); snd.hit(900, .25, big ? 2 : 1.2); for (let i = 0; i < 5; i++) puff('spark', d.x, d.y, d.z, (R() - .5) * 8, R() * 5, (R() - .5) * 8, SPARKV); }
+      if (live && me === foot && !foot.fly && !foot.shel && d.mode < 2 && abs(d.y - foot.y - (foot.down ? .3 : .9)) < (foot.down ? .5 : 1.2) && hyp(d.x - foot.x, d.z - foot.z) < .8 + d.s * .4) { d.l = 0; const big = k !== 'bit'; harm(big ? 38 : 9 + d.s * 5, 'debris'); shake = Math.max(shake, .8); snd.hit(700, .2, 1); }
     }
     D.m.count = n; D.m.visible = n > 0; if (n) { D.m.instanceMatrix.updateRange.count = n * 16; D.m.instanceMatrix.needsUpdate = true; if (D.m.instanceColor) { D.m.instanceColor.updateRange.count = n * 3; D.m.instanceColor.needsUpdate = true; } }
   }
@@ -73,13 +74,14 @@ let nextL = 5, flash = 0, power = 0;                                   // power:
 const flashMax = calm ? .3 : 1;
 function strike(x, z) {
   if (x === undefined) {
-    const a = R() * TAU, close = hunt && R() < .10 && tor.ef > .6, d = close ? 14 + R() * 60 : 70 + R() * 420, c = close ? P : tor; x = c.x + cos(a) * d; z = c.z + sin(a) * d;
+    const a = R() * TAU, close = hunt && R() < .10 && tor.ef > .6, d = close ? 14 + R() * 60 : 70 + R() * 420, c = close ? me : tor; x = c.x + cos(a) * d; z = c.z + sin(a) * d;
   }
   const B = bolts.reduce((a, b) => b.t < a.t ? b : a); buildBolt(B, x, z, CLOUD_H - 25); B.t = B.T = .46; B.m.visible = true; flash = flashMax; U.uFlP.value.set(B.x, B.z);
-  const d = hyp(B.x - P.x, B.z - P.z); snd.thunder(d); if (mode === 'menu' || mode === 'end') return B;
+  const d = hyp(B.x - me.x, B.z - me.z); snd.thunder(d); if (!inHunt()) return B;
   for (let i = 0; i < 6; i++) puff('spark', B.x, height(B.x, B.z) + .5, B.z, (R() - .5) * 14, R() * 9, (R() - .5) * 14, SPARKV, 2.5);
   if (d < 700) { const o = nearObjs.find(o => TYPES[o.k].tree && !gone.has(o.id) && hyp(o.x - B.x, o.z - B.z) < 14); if (o) { smash(o, 0); for (let i = 0; i < 6; i++) puff('smoke', o.x, o.y + 2 + i, o.z, 0, 1, 0, SMOKEV, 2); } }
-  if (d < 13 && !P.fly) { hurt(16, 'bolt'); shake = 1; award('zap'); doris('zap', 2); } else if (d < 70) doris('bolt');
+  if (d < 13 && !me.fly && !foot.shel) { shake = 1; award('zap'); if (me === P) { hurt(16, 'bolt'); doris('zap', 2); } else { harm(d < 7 ? 46 : 22, 'bolt'); doris('zapfoot', 2); } } else if (d < 70) doris('bolt');
+  if (me !== P && hyp(B.x - P.x, B.z - P.z) < 13) hurt(16, 'bolt');
   return B;
 }
 function lightningStep(dt) {
@@ -88,4 +90,4 @@ function lightningStep(dt) {
   let fl = flash; for (const B of bolts) { if (B.t <= 0) continue; B.t -= dt; const k = 1 - B.t / B.T; B.br.value = B.t <= 0 ? 0 : k < .13 ? 1 : k < .22 ? .3 : k < .36 ? .95 : Math.max(0, 1 - (k - .36) / .64); if (B.t <= 0) B.m.visible = false; else fl = Math.max(fl, B.br.value * .55 * flashMax); }
   U.uFl.value = fl;
 }
-function powerFlash(o) { power = 2.2; puff('flash', o.x, o.y + 8, o.z, 0, 0, 0, POWERV); for (let i = 0; i < 9; i++) puff('spark', o.x, o.y + 8, o.z, (R() - .5) * 11, R() * 6, (R() - .5) * 11, POWERV, 2.4); if (flash < .4) { flash = .45 * flashMax; U.uFlP.value.set(o.x, o.z); } snd.zap(hyp(o.x - P.x, o.z - P.z)); }
+function powerFlash(o) { power = 2.2; puff('flash', o.x, o.y + 8, o.z, 0, 0, 0, POWERV); for (let i = 0; i < 9; i++) puff('spark', o.x, o.y + 8, o.z, (R() - .5) * 11, R() * 6, (R() - .5) * 11, POWERV, 2.4); if (flash < .4) { flash = .45 * flashMax; U.uFlP.value.set(o.x, o.z); } snd.zap(hyp(o.x - me.x, o.z - me.z)); }

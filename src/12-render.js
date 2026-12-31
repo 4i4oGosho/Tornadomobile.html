@@ -52,7 +52,8 @@ function renderShadows() {
   for (let i = 0; i < keep.length; i += 2) keep[i].count = keep[i + 1];
 }
 function draw() {
-  ren.info.reset(); U.uEye.value.copy(cam.position); cam.getWorldDirection(_sv); const l = hyp(_sv.x, _sv.z) || 1; U.uFw.value.set(_sv.x / l, _sv.z / l);
+  if (mode === 'home') { homeDraw(); return; } drawPeople(); drawThings();
+  ren.info.reset(); U.uEye.value.copy(cam.position); cam.getWorldDirection(_sv); const l = hyp(_sv.x, _sv.z) || 1; U.uFw.value.set(_sv.x / l, _sv.z / l); if (U.uFt) U.uFt.value.set(foot.x, foot.z, mode === 'walk' || mode === 'yard' || (mode === 'vf' && vfFrom === 'walk') ? 1 : 0);
   rainMesh.visible = U.uRain.value > .01; hailMesh.visible = U.uHail.value > .01;
   cull(); renderShadows(); renderVolume(); ren.render(scene, cam);
 }

@@ -1,0 +1,2 @@
+const HOMES = { prairie: { name: 'Farmhouse' } }, FURN = {}, room = { sit: null };
+function openMap() {} function goYard() {} function goInside() {} function leaveHome() {} function homeStep() {} function homeCamera() {} function homeLook() {} function homeDraw() {} function homeDeed() { return null; } function homeAct() { return false; } function drawHomeThings() {} function addHome() {} function standUp() {} const tvOn = () => false;

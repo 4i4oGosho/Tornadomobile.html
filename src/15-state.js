@@ -1,10 +1,16 @@
 /* ==================== 15 game state: hunts, forecast, contracts, ranks ==================== */
-let mode = 'menu', time = 0, paused = false, hunt = null;             // mode: menu, drive, vf (viewfinder), end
+let mode = 'menu', time = 0, paused = false, hunt = null;             // mode: menu, drive, walk, drone, vf (viewfinder), end, yard (outside your house), home (inside)
 /* P: the player's vehicle. h: heading (0 = +z), v: forward speed, fly: seconds in the air after being lifted */
 const P = { x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, v: 0, hp: 100, fly: 0, vy: 0, air: false, surf: 2, st: 0, pit: 0, rol: 0, anchor: 0, spin: 0 };
 const tor = { x: -90, z: 300, h: 0, ef: 3, max: 3, t: 0, born: 12, life: 170, g: 1, r: 20, rope: 0, kind: 'cone', ph: 0, vx: 0, vz: 0, wall: 1 };
-const I = { st: 0, gas: 0, brk: 0, key: {} };                         // input
-const dT = () => hyp(tor.x - P.x, tor.z - P.z), bearing = () => Math.atan2(tor.x - P.x, tor.z - P.z);
+const I = { st: 0, gas: 0, brk: 0, mx: 0, my: 0, up: 0, key: {} };    // input: wheel and pedals, or the stick of whoever walks or flies
+/* foot: the player's own body. yaw, tilt: where the camera looks. low: lying flat, shel: the cellar they sit in, busy: work that takes a moment */
+const foot = { x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, v: 0, yaw: 0, tilt: .05, ph: 0, hp: 100, fly: 0, low: 0, down: false, shel: null, busy: null, wind: 0, hitT: 0, slow: 1, safe: 0, lock: 0, spin: 0, peek: 0, dragT: -9, autoUp: false, pose: '' };
+const dr = { x: 0, y: 0, z: 0, h: 0, vx: 0, vy: 0, vz: 0, tilt: 0, bat: 0, out: false };   // the drone
+let me = P;                                                            // the body the player is in: the vehicle, or their own feet
+const inHunt = () => mode === 'drive' || mode === 'walk' || mode === 'drone' || mode === 'vf';
+const seer = () => mode === 'drone' || (mode === 'vf' && vfFrom === 'drone') ? dr : me;                                       // whatever holds the camera
+const dT = (q = me) => hyp(tor.x - q.x, tor.z - q.z), bearing = (q = me) => Math.atan2(tor.x - q.x, tor.z - q.z);
 
 /* ---------- ranks ---------- */
 const RANKS = [[0, 'Weekend Chaser'], [350, 'Local Nuisance'], [1000, 'Storm Chaser'], [2200, 'Field Veteran'], [4200, 'Storm Whisperer'], [8000, 'Living Legend']];
@@ -53,12 +59,16 @@ const JOBS = {
   top:    { t: () => `Hit ${metric() ? '130 km/h' : '80 mph'}, for science`, b: 60, tick: () => hunt.vmax / 36 },
   back:   { t: () => 'Shoot it against the light', b: 110, day: 1, shot: s => s.back },
   tidy:   { t: () => 'Finish with the truck above 70%', b: 120, done: () => P.hp > 70 },
+  boots:  { t: () => `Get out: photo on foot, closer than ${fmtDist(220)}`, b: 150, min: 1, shot: s => s.foot && s.d < 220 },
+  rig:    { t: () => 'On foot: your vehicle and the tornado in one photo', b: 130, min: 1, shot: s => s.foot && s.rig },
+  hail:   { t: () => 'Pick up three hailstones for the lab', b: 140, hail: 1, tick: () => hunt.stones / 3 },
+  driver: { t: () => 'Help the driver who broke down', b: 130, driver: 1, tick: () => hunt.helped },
   stay:   { t: () => `Stay within ${fmtDist(300)} for 20 seconds`, b: 130, tick: () => hunt.nearT / 20 },
   birth:  { t: () => 'Photograph it while it is still forming', b: 120, shot: s => s.phase === 'form' },
   rope:   { t: () => 'Photograph it roping out', b: 130, shot: s => s.phase === 'rope' }
 };
 function drawJobs(card, r) {
-  const rk = rankOf(save.rep), first = save.stats.hunts === 0 && !save.tut, L = Object.keys(JOBS).filter(k => { const j = JOBS[k]; return !(j.only && j.only !== card.region) && !(j.day && (card.night || card.mood === 'teal')) && !(j.min && rk < j.min); });
+  const rk = rankOf(save.rep), first = save.stats.hunts === 0 && !save.tut, L = Object.keys(JOBS).filter(k => { const j = JOBS[k]; return !(j.only && j.only !== card.region) && !(j.hail && !card.hail) && !j.driver && !(j.day && (card.night || card.mood === 'teal')) && !(j.min && rk < j.min); });
   const out = first ? ['touch'] : []; while (out.length < 3) { const k = L[r() * L.length | 0]; if (!out.includes(k)) out.push(k); }
   return out.map(k => ({ k, b: Math.round(JOBS[k].b * card.pay / 5) * 5, done: false, p: 0 }));
 }
@@ -69,5 +79,6 @@ function tickJobs() { if (!hunt) return; for (const j of hunt.jobs) { const d = 
 /* ---------- a new hunt ---------- */
 function newHunt(card) {
   const up = save.up, car = CARS[save.car], film = 12 + up.film * 4 + car.film, r = rngOf(R() * 1e9);
-  hunt = { card, film, filmMax: film, earn: 0, jobPay: 0, shots: [], tags: {}, jobs: drawJobs(card, r), last: null, sides: [], live: 0, nearT: 0, vmax: 0, warned: new Set(), saved: 0, lost: 0, probes: 1 + up.probe, probeHits: 0, dropped: 0, flights: 0, t: 0, km: 0, best: 0, sold: 0, over: 0, hits: 0 };
+  const g = save.gear; hunt = { card, film, filmMax: film, earn: 0, jobPay: 0, shots: [], tags: {}, jobs: drawJobs(card, r), last: null, sides: [], live: 0, nearT: 0, vmax: 0, warned: new Set(), saved: 0, lost: 0, probes: 1 + up.probe, probeHits: 0, dropped: 0, flights: 0, t: 0, km: 0, best: 0, sold: 0, over: 0, hits: 0,
+    kits: 1 + g.kit, rockets: g.rocket * 2 + (car.rockets || 0), drones: g.drone, balloons: g.balloon, tripods: g.tripod, masts: g.mast, sel: 'probe', selD: 'probe', stones: 0, helped: 0, rescued: 0, surveys: 0, chats: 0, pies: 0, walked: 0, hid: 0, scan: 0, scanned: 0, core: 0, trapped: [], told: false, path: 0, rested: save.rest };
 }
