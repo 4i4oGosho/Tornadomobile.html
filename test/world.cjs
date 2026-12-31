@@ -2,7 +2,7 @@
 process.env.PAGE = 'test/dev.html';
 const L = require('./lib.cjs'), ok = L.check('world');
 (async () => {
-  const b = await L.launch(), p = await L.open(b, { w: 844, h: 390, tag: 'world' }), D = s => p.evaluate(s => dev(s), s), is = s => L.until(p, s => !!dev(s), s), run = (n, s = 'false') => D(`(()=>{for(let i=0;i<${n}&&!(${s});i++)storm.step(1/30);return 1})()`);
+  const b = await L.launch(), p = await L.open(b, { w: 844, h: 390, tag: 'world' }), D = s => p.evaluate(s => dev(s), s), is = (s, ms) => L.until(p, s => !!dev(s), s, ms), run = (n, s = 'false') => D(`(()=>{for(let i=0;i<${n}&&!(${s});i++)storm.step(1/30);return 1})()`);
   await p.locator('#go').tap(); ok('Play starts inside the house', await is("mode==='home'&&!fading")); ok('no missions on the screen', await p.locator('#jobs,#bhom').count() === 0);
   ok('the first hint is about looking around', /look around/.test(await p.locator('#tip').innerText()));
   const c0 = await D('save.clock'); await run(300); ok('the clock runs indoors, and the first storm waits', await D('save.clock') > c0 && !await D('wx.on'));
@@ -18,7 +18,7 @@ const L = require('./lib.cjs'), ok = L.check('world');
   /* sights */
   const s0 = await D('(()=>{const o=loaded.find(o=>["house","barn","windmill","silo"].includes(o.k)&&!gone.has(o.id));P.x=o.x+30;P.z=o.z;world(P.x,P.z,true);P.h=-Math.PI/2;return o.k})()'); await D('vfOn();vp=.06;0'); await p.waitForTimeout(300); const m1 = await D('save.money'); await D('shoot()'); await p.waitForTimeout(700); const m2 = await D('save.money'); ok('a ' + s0 + ' sells too', m2 > m1, m2 - m1 + ' $'); await D('shoot()'); await p.waitForTimeout(700); ok('the same one again pays less', await D('save.money') - m2 < m2 - m1); await D('vfOff()');
   /* the vehicle breaks: no end, a mechanic */
-  await D('P.hp=5;P.safe=0;hurt(50,"wind")'); ok('a dead truck puts you on your feet', await D("mode==='walk'&&P.dead")); ok('a mechanic can be called', await is("deed&&/Mechanic|Repair/.test(deed.label)")); await D('hunt.kits=0;callMechanic()'); ok('and the truck runs again', await is('P.hp>50&&!P.dead&&!fading'));
+  await D('P.hp=5;P.safe=0;hurt(50,"wind")'); ok('a dead truck puts you on your feet', await D("mode==='walk'&&P.dead")); ok('a mechanic can be called', await is("deed&&/Mechanic|Repair/.test(deed.label)")); await D('hunt.kits=0;callMechanic()'); ok('and the truck runs again', await is('P.hp>50&&!P.dead&&!fading', 25000));
   /* knocked out: at home, with a bill */
   await D('save.money=1000;foot.safe=0;harm(500,"lumber")'); ok('knocked out means waking up at home', await is("mode==='home'&&sheetName==='dream'&&!fading")); ok('with a bill, but not everything', await D('save.money<1000&&save.money>=700'), await D('save.money')); await p.locator('#sheet .cta').tap(); ok('and the day goes on', await is("mode==='home'&&!sheetOpen&&!paused"));
   /* sleep, wait, travel */

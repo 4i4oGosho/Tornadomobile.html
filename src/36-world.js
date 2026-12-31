@@ -26,7 +26,7 @@ function applySky() {
 /* ---------- the clock ---------- */
 /* the next storm of today, or the first one of tomorrow. in: hours until then */
 function nextUp() { for (const c of forecast()) if (c.i > save.done) return { c, h: c.h, in: c.h - save.clock, today: true }; const c = forecast(save.day + 1)[0]; return { c, h: c.h, in: 24 - save.clock + c.h, today: false }; }
-function newDay() { save.day++; save.done = -1; save.rest = 0; dayShots = {}; store(); }
+function newDay() { mailBack(); save.day++; save.done = -1; save.rest = 0; dayShots = {}; store(); }
 /* storms that would have come while nobody was looking are gone */
 function passed() { for (const c of forecast()) if (c.i > save.done && c.h < save.clock - .02) save.done = c.i; }
 function addHours(n) { save.clock += n; if (save.clock >= 24) { save.clock -= 24; newDay(); } passed(); }
@@ -54,6 +54,7 @@ function calmStep(dt) {
 }
 /* the storm is over; the day goes on */
 function stormOver() {
+  if (!wx.card) return;
   const h = hunt, c = wx.card, n = h.shots.length, best = h.shots.filter(s => s.kind !== 'sight').sort((a, b) => b.v - a.v), got = Math.round(h.earn); wx.on = false; tor.g = 0; tor.ef = 0; tor.vx = tor.vz = 0; shapeStorm(0); fileShots();
   save.stats.hunts++; save.best = Math.max(save.best, got); if (n || got) { result = { kind: 'ok', ok: true, got, best, card: c, hunt: h, day: save.day, hp: Math.max(0, Math.round(P.hp)), fresh: true }; result.head = headline(result); save.news = { h: result.head[0], s: result.head[1], d: save.day, k: c.kind, e: Math.min(5, Math.round(c.ef)), m: got, p: c.place, ok: true }; }
   if (best.length >= 10) award('jobs3'); h.film = Math.max(h.film, h.filmMax); if (result && result.hunt === h) setTimeout(() => { try { result.img = frontPage(result); } catch (e) { /* then without a picture */ } }, 900); store(); hudNums(); layoutNotes(); toast(n ? `Storm over. ${n} ${n === 1 ? 'photo' : 'photos'}, ${cash(got)}` : 'Storm over', n ? 'good' : '');
@@ -81,7 +82,7 @@ function breakdown(src) {
 }
 const mechanicCost = () => Math.min(save.money, Math.round((60 + 12 * rankOf(save.rep) * 1.5) / 5) * 5);
 function callMechanic() {
-  const c = mechanicCost(); fade(() => { save.money -= c; P.hp = 80; P.dead = false; P.vx = P.vz = P.v = 0; if (height(P.x, P.z) < -.4) roadside(P); addHours(.5); store(); hudMode(); snd.buy(); toast(c ? `Fixed on the spot, ${cash(c)}` : 'Fixed for free. You owe him a photo', 'good'); }, 700);
+  const c = mechanicCost(); if (fading) return; timeLapse(save.clock + .5 < 24 ? save.clock + .5 : save.clock, 1.6, () => { save.money -= c; P.hp = 80; P.dead = false; P.vx = P.vz = P.v = 0; if (height(P.x, P.z) < -.4) roadside(P); passed(); store(); hudMode(); snd.buy(); toast(c ? `Fixed on the spot, ${cash(c)}` : 'Fixed for free. You owe him a photo', 'good'); });
 }
 /* knocked out or carried away: the day is not over, but some of it is missing */
 const OUTCOLD = { foot: ['Patched up', 'The doctor used the word “again.”'], gone: ['Carried away', 'A farmer found you in a haystack two counties over. The haystack is fine.'] };
@@ -118,12 +119,12 @@ function startGame() {
 }
 function travel(k) {
   if (!HOMES[k] || k === yardOf || UNLOCK[HOMES[k].region] > rankOf(save.rep)) return false; if (!calmNow()) { toast('Not with a storm this close'); return false; }
-  closeSheet(); paused = false; snd.pause(false); fade(() => { if (wx.on) stormOver(); addHours(4); enterWorld(k); store(); toast(`${REGIONS[k].name}, ${fmtClock(save.clock)}`, 'good'); }, 700); return true;
+  closeSheet(); paused = false; snd.pause(false); dissolve(() => { if (wx.on) stormOver(); addHours(4); enterWorld(k); store(); toast(`${REGIONS[k].name}, ${fmtClock(save.clock)}`, 'good'); }, 1100); return true;
 }
 /* back to the own front yard without the drive */
 function driveHome() {
   if (!ownHere() || !calmNow() || P.hp <= 0) return; closeSheet(); paused = false; snd.pause(false); if (mode === 'drone') droneOff();
-  fade(() => { if (wx.on) stormOver(); addHours(.4); const o = homeObj, H = HOMES[yardOf], [px, pz] = placeAt(o, H.truck[0], H.truck[1]), [x, z] = placeAt(o, H.start[0], H.start[1]); Object.assign(P, { x: px, z: pz, y: height(px, pz), h: o.a + H.truck[2], vx: 0, vz: 0, v: 0, lat: 0, air: false, anchor: 0 }); I.anchor = false; resetFoot(); dr.out = dr.back = false; me = foot; mode = 'walk'; Object.assign(foot, { x, z, y: height(x, z), h: o.a + Math.PI, yaw: o.a + Math.PI, tilt: .03 }); Object.assign(dog, { x: x + 1, z: z + 1, wag: 1 }); world(x, z, true); pose(1); camFirst = true; hudMode(); }, 600);
+  dissolve(() => { if (wx.on) stormOver(); addHours(.4); const o = homeObj, H = HOMES[yardOf], [px, pz] = placeAt(o, H.truck[0], H.truck[1]), [x, z] = placeAt(o, H.start[0], H.start[1]); Object.assign(P, { x: px, z: pz, y: height(px, pz), h: o.a + H.truck[2], vx: 0, vz: 0, v: 0, lat: 0, air: false, anchor: 0 }); I.anchor = false; resetFoot(); dr.out = dr.back = false; me = foot; mode = 'walk'; Object.assign(foot, { x, z, y: height(x, z), h: o.a + Math.PI, yaw: o.a + Math.PI, tilt: .03 }); Object.assign(dog, { x: x + 1, z: z + 1, wag: 1 }); world(x, z, true); pose(1); camFirst = true; hudMode(); }, 900);
 }
 /* a new morning: day, clock, and everything the tornado took is standing again */
 function morning() { if (save.clock >= 5) newDay(); else { save.done = -1; dayShots = {}; } save.clock = 7.3; }
@@ -131,7 +132,7 @@ function rebuild() { const H = HOMES[yardOf]; resetWorld(H.seed, H.region); folk
 /* sit it out: the clock jumps to shortly before the next storm */
 function waitStorm() {
   if (wx.on || fading) return; const n = nextUp(); if (!n.today) { toast('No more storms today. Sleep first'); return; }
-  fade(() => { save.clock = Math.max(save.clock, n.h - .06); wx.gloom = 0; applySky(); if (mode === 'home') { snapWindows(); roomLight(); } camFirst = true; hudMode(); say(pick(['You sat. The sky did the work.', 'Time flies. So will everything else in a minute.', 'You waited. It is the main part of the job.']), 3); }, 800);
+  timeLapse(Math.max(save.clock, n.h - .06), 3.2, () => { wx.gloom = 0; applySky(); if (mode === 'home') { snapWindows(); roomLight(); } camFirst = true; hudMode(); say(pick(['You sat. The sky did the work.', 'Time flies. So will everything else in a minute.', 'You waited. It is the main part of the job.']), 3); });
 }
 
 /* ---------- the yard ---------- */
@@ -145,7 +146,7 @@ function yardStep(dt) {
 function yardDeeds(offer, far) {
   const o = homeObj; if (!o || far(o.x, o.z) > 70) return; const D = DOORS[o.k], H = HOMES[yardOf], [dx, dz] = placeAt(o, D[0], D[1]);
   if (!ownHere()) { offer(far(dx, dz), 3, 2, `Buy it, ${cash(H.price)}`, () => { if (save.money < H.price) { toast(`${H.name}: you need ${cash(H.price - save.money)} more`); snd.ui('down'); } else buyHome(yardOf); }); return; }
-  offer(far(dx, dz), 2.3, 2, 'Go inside', () => { snd.door(); fade(() => goInside()); });
+  offer(far(dx, dz), 2.3, 2, 'Go inside', () => walkIn());
   if (dogHome && dog.pet <= 0 && !dog.zoom) offer(far(dog.x, dog.z), 1.45, .3, 'Pet Doppler', () => { face(dog.x, dog.z); petDog(); });
   for (const q of nearObjs) if (q.of === 'home' && q.k === 'mailbox') offer(far(q.x, q.z), 1.7, .4, 'Check the mail', () => { face(q.x, q.z); snd.hit(700, .1, .3); if (result && result.fresh) { result.fresh = false; openPaper(); } else if (mailDay === save.day) say('Empty. You were here a minute ago.', 3, 'MAIL'); else { mailDay = save.day; say(MAIL[save.day % MAIL.length], 3, 'MAIL'); } });
   save.gnomes.forEach((g, i) => { const [x, z] = gnomeSpot(i); offer(far(x, z), 1.05, 0, 'Say hello', () => { face(x, z); say(HI[g % HI.length], 3, GNOMEN[g].toUpperCase()); }); });

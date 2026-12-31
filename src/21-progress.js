@@ -118,4 +118,4 @@ const UPS = {
   tele: ['70–200 mm lens', 'For people who like tornadoes from a distance.', [900]], wide: ['10–18 mm lens', 'For people who do not.', [600]]
 };
 function buyUp(k) { const l = save.up[k], c = UPS[k][2][l]; if (c === undefined || save.money < c) return false; save.money -= c; save.up[k]++; store(); buildTruck(); snd.buy(); buzz(20); return true; }
-function buyCar(k) { if (save.cars.includes(k)) { save.car = k; } else { if (save.money < CARS[k].price) return false; save.money -= CARS[k].price; save.cars.push(k); save.car = k; snd.buy(); buzz(20); if (save.cars.length >= 5) award('fleet'); } store(); buildTruck(); return true; }
+function buyCar(k) { if (save.cars.includes(k)) { save.car = k; } else { if (save.money < CARS[k].price) return false; save.money -= CARS[k].price; save.cars.push(k); save.car = k; if (CARS[k].col) save.paint = PAINTS.length - 1; snd.buy(); buzz(20); if (save.cars.length >= 5) award('fleet'); } store(); buildTruck(); return true; }

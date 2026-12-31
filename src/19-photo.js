@@ -13,10 +13,10 @@ const fovOf = (c, mm) => 2 * Math.atan((c.up ? 23.5 : 15.67) / 2 / mm * (H / c.h
 
 let vfFrom = 'drive';                                                  // where the camera was raised: drive, walk or drone
 function vfOn() {
-  if ((mode !== 'drive' && mode !== 'walk' && mode !== 'drone') || paused || !hunt) return; if (mode === 'walk' && (foot.fly || foot.shel || foot.busy)) return; if (hunt.film <= 0) { doris('empty', 2); toast(ownHere() ? 'No film left. There is more at home' : 'No film left. A gas station has more'); return; }
-  vfFrom = mode; mode = 'vf'; release(); vy = bearing(seer()) + (R() - .5) * .3; vp = vfFrom === 'drone' ? .02 : .16; kick = 0; hudMode(); snd.ui('up'); hintT = 0; tut.camera(true);
+  if ((mode !== 'drive' && mode !== 'walk' && mode !== 'drone') || paused || !hunt) return; if (mode === 'walk' && (foot.fly || foot.shel || foot.busy)) return; if (hunt.film <= 0 && save.gear.video) vid.on = true; else if (hunt.film <= 0) { doris('empty', 2); toast(ownHere() ? 'No film left. There is more at home' : 'No film left. A gas station has more'); return; }
+  vfFrom = mode; mode = 'vf'; release(); vy = bearing(seer()) + (R() - .5) * .3; vp = vfFrom === 'drone' ? .02 : .16; kick = 0; hudMode(); snd.ui('up'); hintT = 0; hudVid(); tut.camera(true); if (save.gear.video) tips.show('video');
 }
-function vfOff() { if (mode !== 'vf') return; mode = vfFrom; camFirst = true; hudMode(); snd.ui('down'); tut.camera(false); }
+function vfOff() { if (mode !== 'vf') return; cutClip(); mode = vfFrom; camFirst = true; hudMode(); snd.ui('down'); tut.camera(false); }
 function aim(dx, dy) { const k = cam.fov * Math.PI / 180 / H; vy += dx * k; vp = clamp(vp + dy * k, -.45, 1.25); }
 function setLens(i) { if (!hasLens(i) || i === lens) return; lens = i; mm = clamp(mm, LENSES[i].a, LENSES[i].b); hudLens(); snd.ui('tick'); }
 
@@ -85,7 +85,7 @@ function develop(s, { v, tags, L = [] }, c, by, sc) {
   hunt.shots.push(shot); hunt.unfiled = true; save.seen[s.kind] = Math.max(save.seen[s.kind] || 0, v); pay(v); return shot;
 }
 function shoot() {
-  if (mode !== 'vf' || paused || !hunt || hunt.film <= 0) return; hunt.film--; snd.shutter(); buzz(18); draw();
+  if (mode !== 'vf' || paused || !hunt) return; if (vid.on) { rollClip(); return; } if (hunt.film <= 0) return; hunt.film--; snd.shutter(); buzz(18); draw();
   const s = evalFrame(), c = crop(), sc = s.vis ? null : scenic(s, c), q = sc ? priceSight(sc) : price(s), v = q.v; toastHold = c.up ? c.h < Math.min(W * .38, 190) * 1.5 + 300 : c.w < 2 * Math.min(W * .3, 230) + 260; if (toastHold) for (const e of [...$('toasts').children]) { toastQ.push([e.textContent, e.classList[1]]); e.remove(); }
   if (develop(s, q, c, vfFrom, sc)) { if (sc) soldSight(sc); if (s.cow && sc) award('cow'); if (s.repeat) doris('repeat'); } else { hunt.misses = (hunt.misses || 0) + 1; }
   showPrint(shotCv, v, v ? q.tags : [wx.on && tor.g < .22 ? 'No funnel yet. Patience.' : wx.on ? pick(MISS) : pick(MISSC)]); hudNums(); blink(); if (v > 0) snd.cash(); kick = 1;
@@ -99,14 +99,14 @@ function photoAwards(s, v, by) {
 /* ---------- live hints in the viewfinder ---------- */
 let hintT = 0;
 function hints(dt) {
-  if ((hintT -= dt) > 0) return; hintT = .11; const s = evalFrame(), sc = s.vis ? null : scenic(s, crop()), q = sc ? priceSight(sc) : price(s); hudHints(s, q);
+  vid.dt += dt; if ((hintT -= dt) > 0) return; hintT = .11; const el = Math.min(vid.dt, .4); vid.dt = 0; if (vid.on) { vidHints(el); return; } const s = evalFrame(), sc = s.vis ? null : scenic(s, crop()), q = sc ? priceSight(sc) : price(s); hudHints(s, q);
   /* "go live": keep the tornado in the frame */
   hunt.live = s.vis && !s.block ? hunt.live + .11 : Math.max(0, hunt.live - .05);
 }
 
 /* ---------- camera ---------- */
 const eye = new V3(0, 4, -10), tgt = new V3(); let camFirst = true, look = 0, lookT = 0, lockLook = false, view = 'menu', orbit = 0;
-function camera(dt) {
+function aim_(dt) {
   const as = W / H, por = as < 1, j = calm ? 0 : shake * .2, jx = (R() - .5) * j, jy = (R() - .5) * j; truck.visible = true; peeps.self = false; const sit = inPit(), nr = mode === 'home' ? .05 : sit ? .16 : .3; if (cam.near !== nr) cam.near = nr; if (cage) cage.visible = !sit; if (cock && !sit) { cock.visible = false; cutU.value.set(-99, 99); } if (mode !== 'vf' && cam.view && cam.view.enabled) cam.clearViewOffset();
   if (mode === 'menu' || view === 'garage') { peeps.self = !!foot.pose; return stageCamera(dt, as); } if (mode === 'walk') return footCamera(dt, por, jx, jy); if (mode === 'drone') return droneCamera(dt, por); if (mode === 'home') return homeCamera(dt, por);
   if (mode === 'vf') {

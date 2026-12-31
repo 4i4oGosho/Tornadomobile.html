@@ -123,10 +123,8 @@ function openPhone() { snd.ring(1); paused = true; release(); snd.pause(true); s
 const openWeather = () => { pTab = 'news'; openPc(); };
 
 /* ---------- from the room to the bathroom and back ---------- */
-function stepTo(id) {
-  if (fading) return; snd.door(); did('bath'); fade(() => {
-    const back = id !== 'bath'; room.stash[room.id] = room.loose; if (!back) room.main = room.id; tv.off(true); room.party = false; dog.job = null; room.darts = null; buildRoom(id); const Q = room.plan, S = back ? [-2.85 * Q.m, Q.D / 2 - .55, Math.PI] : Q.start; Object.assign(room, { x: S[0], z: S[1], yaw: S[2], tilt: -.08, vx: 0, vz: 0, v: 0, sit: null, idle: 0, snap: 0 }); inRoom(room, .25); snapWindows(); roomLight(); const [dx, dz] = placeAt({ x: S[0], z: S[1], a: S[2] }, .4, .7); Object.assign(dog, { x: dx, z: dz, v: 0, nap: null, idle: 2, zoom: 0 }); inRoom(dog, .2); camFirst = true; deed = null; deedT = 0; hudMode(); heldHud(); last = performance.now();
-  }, 260);
+function swapRoom(id) {
+  const back = id !== 'bath'; room.stash[room.id] = room.loose; if (!back) room.main = room.id; tv.off(true); room.party = false; dog.job = null; room.darts = null; buildRoom(id); const Q = room.plan, S = back ? [-2.85 * Q.m, Q.D / 2 - .55, Math.PI] : Q.start; Object.assign(room, { x: S[0], z: S[1], yaw: S[2], tilt: -.08, vx: 0, vz: 0, v: 0, sit: null, idle: 0, snap: 0 }); inRoom(room, .25); snapWindows(); roomLight(); const [dx, dz] = placeAt({ x: S[0], z: S[1], a: S[2] }, .4, .7); Object.assign(dog, { x: dx, z: dz, v: 0, nap: null, idle: 2, zoom: 0 }); inRoom(dog, .2); camFirst = true; deed = null; deedT = 0; hudMode(); heldHud(); last = performance.now();
 }
 
 /* ---------- what the eyes rest on: small things first, the furniture around them later ---------- */

@@ -83,4 +83,4 @@ function drawHomeThings() { if (!snapping && dogOut()) drawDog(); if ((mode !== 
 /* ---------- a short blackout between two places ---------- */
 let fadeN = 0, fading = false;
 function fade(f, ms = 380) { const n = ++fadeN; fading = true; release(); $('dark').classList.add('on'); setTimeout(() => { if (n !== fadeN) return; f(); const m = ++fadeN; fading = true; $('dark').classList.add('on'); setTimeout(() => { if (m === fadeN) unfade(); }, 90); }, ms); }
-function unfade() { fadeN++; fading = false; $('dark').classList.remove('on'); }
+function unfade() { fadeN++; fading = false; lapse = null; if (gate) clearGate(); $('dark').classList.remove('on'); }

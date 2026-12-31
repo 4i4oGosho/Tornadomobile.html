@@ -18,7 +18,7 @@ const owns = k => k === 'probe' || (k === 'rocket' ? save.gear.rocket > 0 || !!c
 const bagNow = () => Object.keys(GEAR).filter(k => owns(k) && (mode !== 'drive' || GEAR[k].car)).map(k => ({ k, t: GEAR[k].t, say: GEAR[k].say, n: GEAR[k].n(), i: GEAR[k].i }));
 const inHand = () => mode === 'drive' ? 'selD' : 'sel';
 function nextGear() { if (!hunt || paused || (mode !== 'drive' && mode !== 'walk')) return; const L = bagNow(), i = L.findIndex(q => q.k === hunt[inHand()]); hunt[inHand()] = L[(i + 1) % L.length].k; snd.ui('tick'); hudProbes(); }
-function useGear() { if (!hunt || paused || (mode !== 'drive' && mode !== 'walk') || me.fly || foot.shel || foot.busy) return; const q = GEAR[hunt[inHand()]] || GEAR.probe; if (!wx.on && q !== GEAR.drone) { toast('No storm to use it on. Yet'); return; } if (q.n() < 1) { toast(`No ${q.t.toLowerCase()} left`); snd.ui('down'); return; } q.use(); hudProbes(); }
+function useGear() { if (!hunt || paused || (mode !== 'drive' && mode !== 'walk') || me.fly || foot.shel || foot.busy) return; const q = GEAR[hunt[inHand()]] || GEAR.probe; if (!wx.on && q !== GEAR.drone && !q.any) { toast('No storm to use it on. Yet'); return; } if (q.n() < 1) { toast(`No ${q.t.toLowerCase()} left`); snd.ui('down'); return; } q.use(); hudProbes(); }
 const funnelUp = () => { if (wx.on && tor.g > .6 && tor.ef > .3) return true; toast(tor.t > tor.born + tor.life ? 'The storm is over' : 'Wait for the funnel'); return false; };
 const inFront = m => { const a = me === foot && foot.v < .5 ? foot.yaw : me.h; if (me === foot) foot.h = a; return [me.x + sin(a) * m, me.z + cos(a) * m]; };
 
@@ -65,11 +65,11 @@ function placeTripod() {
 }
 /* called between two frames: render the view of the tripod, sell the picture, and let the normal frame follow */
 function tripodShots(raw) {
-  for (const q of tripods) {
+  for (const q of [...tripods, ...stillCams()]) {
     if ((q.cool -= raw) > 0 || q.left <= 0 || tor.g < .85 || tor.t < tor.born + 9) continue; const d = hyp(tor.x - q.x, tor.z - q.z), bolt = bolts.some(b => b.t > .2) && d < 420, inside = d < tor.r * .8; if (!(d < 380 && d < q.d * .72) && !(bolt && d < q.d * 1.2) && !(inside && !q.in)) { q.cool = .15; continue; }
     q.cool = 3; q.d = d; q.in = q.in || inside; q.left--; const c = crop(), keep = [cam.position.clone(), cam.quaternion.clone(), cam.fov, truck.visible, peeps.self], mm_ = 20; if (cam.view) cam.clearViewOffset(); if (c.s) cam.setViewOffset(W, H, 0, c.s, W, H); truck.visible = true; if (cage) cage.visible = true; peeps.self = me === foot && !foot.shel; cam.fov = fovOf(c, mm_);
     cam.position.set(q.x, q.y + 1.42, q.z); const b = Math.atan2(tor.x - q.x, tor.z - q.z), up_ = inside ? .7 : clamp(.10 + 26 / d, .1, .42); q.a = b; cam.lookAt(q.x + sin(b) * 10, q.y + 1.42 + up_ * 10, q.z + cos(b) * 10); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); q.hide = true; draw(); q.hide = false;
-    const s = evalFrame('tripod', c, mm_); s.auto = true; const e = price(s), shot = develop(s, e, c, 'tripod'); if (shot) { toast(`Tripod photo +${cash(e.v)}`, 'good'); snd.shutter(); }
+    const s = evalFrame('tripod', c, mm_); s.auto = true; const e = price(s), shot = develop(s, e, c, 'tripod'); if (shot) { toast(`${q.name || 'Tripod'}: photo +${cash(e.v)}`, 'good'); snd.shutter(); }
     cam.clearViewOffset(); cam.position.copy(keep[0]); cam.quaternion.copy(keep[1]); cam.fov = keep[2]; truck.visible = keep[3]; peeps.self = keep[4]; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); cullDirty = true; return;
   }
 }
@@ -113,7 +113,7 @@ function clearGear() { rockets.length = balloons.length = tripods.length = masts
 function gearStep(dt) {
   for (const [L, f] of [[rockets, rocketStep], [balloons, balloonStep], [masts, mastStep]]) for (let i = L.length - 1; i >= 0; i--) if (!f(L[i], dt)) L.splice(i, 1);
   for (let i = tripods.length - 1; i >= 0; i--) { const q = tripods[i], d = hyp(tor.x - q.x, tor.z - q.z); if (d < tor.r * .55 && tor.ef > 1.2 && tor.g > .8 && (q.gone = (q.gone || 0) + dt) > 1.2) { tripods.splice(i, 1); toss('bit', q.x, q.z, .8, '#30383a'); doris('tripodgone', 2); } }
-  droneStep(dt);
+  droneStep(dt); deviceStep(dt);
 }
 /* the flashlight takes over from the head lamps while its owner is outside */
 function torch() {
@@ -121,11 +121,13 @@ function torch() {
   U.uLp.value.set(f.x - cos(a) * .2, f.y + lerp(1.3, .4, f.low), f.z + sin(a) * .2); U.uLd.value.set(sin(a), (v ? vp : f.tilt) - .05, cos(a)).normalize(); U.uLi.value = 4.6;
 }
 function gearDeeds(offer, far) {
+  deviceDeeds(offer, far);
   for (const q of tripods) offer(far(q.x, q.z), 1.8, 1, 'Take the tripod', () => { tripods.splice(tripods.indexOf(q), 1); hunt.tripods++; snd.ui('up'); hudProbes(); });
   for (const q of masts) offer(far(q.x, q.z), 1.9, .5, 'Take the mast', () => { masts.splice(masts.indexOf(q), 1); hunt.masts++; snd.ui('up'); hudProbes(); });
 }
-function gearMarks(dot) { for (const q of tripods) dot(q.x, q.z, '#f4f2e8', 5, '#0a1416'); for (const q of masts) dot(q.x, q.z, '#5fd0c0', 5); if (dr.out && seer() !== dr) dot(dr.x, dr.z, '#7fd0ff', 5); if (seer() === dr) dot(foot.x, foot.z, '#8fd8a0', 5); }
+function gearMarks(dot) { deviceMarks(dot); for (const q of tripods) dot(q.x, q.z, '#f4f2e8', 5, '#0a1416'); for (const q of masts) dot(q.x, q.z, '#5fd0c0', 5); if (dr.out && seer() !== dr) dot(dr.x, dr.z, '#7fd0ff', 5); if (seer() === dr) dot(foot.x, foot.z, '#8fd8a0', 5); }
 function drawGear() {
+  drawDevices();
   for (const q of rockets) { const l = hyp(q.vx, q.vz); if (q.hit) put('rocket', q.x, q.y, q.z, q.a, 1.6, q.t * 6); else put('rocket', q.x, q.y, q.z, Math.atan2(q.vx, q.vz), 1.6, Math.atan2(l, q.vy)); }
   for (const q of balloons) put('balloon', q.x, q.y, q.z, q.a + q.t * .3, 1.15, clamp(q.vz * .02, -.4, .4), clamp(-q.vx * .02, -.4, .4));
   for (const q of tripods) if (!q.hide) put('tripod', q.x, q.y, q.z, q.a, 1); for (const q of masts) { const k = Math.min(.12, q.w * .005); put('mast', q.x, q.y, q.z, q.a, 1, 0, k); put('cups', q.x - sin(k) * 4.6, q.y + 4.65, q.z, q.r); }

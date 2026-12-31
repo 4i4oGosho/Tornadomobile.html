@@ -7,9 +7,9 @@ vec4 ts(vec2 p){p=p*256.+.5;vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return texture
 /* cloud base: x = thickness, y = light from the low sun on its bulges */
 vec2 cloud(vec2 p,out float r){
  vec2 q=p-uTor.xz;r=length(q);float a=uTs.y*2.6*exp(-r/460.)+uT*.012;mat2 m=rot(a);q=m*q;vec2 l=m*uSunH;
- float n1=ts(q*.00031).r;vec2 z=q*.00098+n1*.22;float n2=ts(z).b,n4=ts(z+l*.052).b,n3=texture2D(tN,q*.0037+n1).g;
+ float n0=ts(q*.00012+.37).r,n1=ts(q*.00031+n0*.10).r;vec2 z=q*.00070+vec2(n1,n0)*.34;float n2=ts(z).b,n4=ts(z+l*.046).b,n5=ts(z*2.7+n2*.12).r,n3=texture2D(tN,q*.0037+n1).g;
  float rings=sin(r*.043+n1*15.+n2*2.5)*smoothstep(120.,230.,r)*(1.-smoothstep(430.,900.,r))*uTs.y;
- return vec2(n1*.62+n2*.36+n3*.14+rings*.045,(n2-n4)*2.5+rings*.10+(n3-.5)*.12);}
+ return vec2(n1*.50+n0*.16+n2*.32+(n5-.5)*.20+n3*.10+rings*.045,(n2-n4)*1.9+(n5-.5)*.42+(n1-n0)*.35+rings*.10+(n3-.5)*.10);}
 vec3 cloudCol(vec2 k,float r,float s,float up,vec2 p){
  vec3 c=mix(uCloA,uCloB,sq(smoothstep(.30,.92,k.x)));
  c*=mix(1.,.38,exp(-r*r/(380.*380.))*uTs.y);
@@ -17,12 +17,8 @@ vec3 cloudCol(vec2 k,float r,float s,float up,vec2 p){
  float f=uFl*exp(-distance(p,uFlP)/520.);return c+vec3(.55,.68,1.)*(f*(.20+k.x*1.6)*1.3+uFl*.035);}
 `;
 
-function makeSky() {
-  const g = new T3.SphereGeometry(1, 40, 24);
-  const m = new T3.Mesh(g, mat(
-    `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*10.,1.);gl_Position=p.xyww;}`,
-    CLOUD + `varying vec3 d;
-void main(){vec3 v=normalize(d);vec2 vh=normalize(v.xz+vec2(1e-4,0.));float s=dot(vh,uSunH),up=max(v.y,0.);
+const SKYCOL = `/*ENV*/
+vec3 skyCol(vec3 v){vec2 vh=normalize(v.xz+vec2(1e-4,0.));float s=dot(vh,uSunH),up=max(v.y,0.);
  vec3 hz=horizon(v);
  float t=(${CLOUD_H}.-uEye.y)/(up+.028*exp(-up*up*55.));vec2 p=uEye.xz+v.xz*t;float r;vec2 k=cloud(p,r);
  vec3 c=cloudCol(k,r,s,up,p);
@@ -46,11 +42,20 @@ void main(){vec3 v=normalize(d);vec2 vh=normalize(v.xz+vec2(1e-4,0.));float s=do
  if(uBow>0.){float a=degrees(acos(clamp(dot(v,-uSunD),-1.,1.))),x=(a-40.4)/2.3,x2=(53.4-a)/3.2;
   vec3 b=clamp(vec3(1.-abs(x-.82)*2.6,1.-abs(x-.5)*2.6,1.-abs(x-.14)*3.),0.,1.)+.33*clamp(vec3(1.-abs(x2-.82)*2.6,1.-abs(x2-.5)*2.6,1.-abs(x2-.14)*3.),0.,1.);
   c+=b*uBow*(.10+.25*(1.-exp(-q*3.)))*(1.-smoothstep(.45,.85,v.y))*smoothstep(-.02,.06,v.y);c+=vec3(.05,.05,.045)*uBow*(1.-smoothstep(39.,41.,a));}
+#ifndef ENV
  /* far skyline */
  if(v.y<.09){float az=atan(v.x,v.z)*.15915;for(int i=0;i<2;i++){float fi=float(i),f=5.+fi*9.;
    float n=texture2D(tN,vec2(az*f,.13+fi*.31)).r+.35*(texture2D(tN,vec2(az*f*7.,.7)).g-.5);
    float hh=mix(.006+.013*n,.004+.052*smoothstep(.47,.56,n)*(.75+.25*n),uSkyline)*(1.-fi*.45);
    c=mix(c,mix(c,hz,.25)*mix(.74,.50,fi),1.-smoothstep(hh-.0015,hh+.0015,v.y));}}
+#endif
+ return c;}
+`;
+function makeSky() {
+  const g = new T3.SphereGeometry(1, 40, 24);
+  const m = new T3.Mesh(g, mat(
+    `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*10.,1.);gl_Position=p.xyww;}`,
+    CLOUD + SKYCOL + `varying vec3 d;void main(){vec3 c=skyCol(normalize(d));
  gl_FragColor=vec4(grade(c),1.);}`, { side: T3.BackSide, depthWrite: false }));
   m.frustumCulled = false; m.renderOrder = 50; scene.add(m);
 }

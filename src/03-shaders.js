@@ -16,7 +16,7 @@ const U = {
   uLp: { value: new V3() }, uLd: { value: new V3(0, 0, 1) }, uLi: { value: 0 },            // head lamps
   uWind: { value: new T3.Vector4(1, 0, .4, 0) }, uSkyline: { value: 0 },
   tN: { value: null }, tN3: { value: null }, tF: { value: null }, tS: { value: null }, tM: { value: null },
-  tSh: { value: null }, uShM: { value: new M4() }, uShS: { value: 1024 },
+  tEnv: { value: null }, tMt: { value: null }, tSh: { value: null }, uShM: { value: new M4() }, uShS: { value: 1024 },
   uF0: { value: v4s(8) }, uF1: { value: v4s(8) }, uG0: { value: v4s(8) }, uG1: { value: v4s(8) }, uG2: { value: v4s(8) }
 };
 
@@ -26,7 +26,7 @@ uniform vec2 uRes,uSunH,uFlP;
 uniform vec3 uEye,uSunD,uSunC,uAmbU,uAmbD,uHzC,uHzW,uZen,uCloA,uCloB,uCoreC,uDirt,uDust,uTor,uLp,uLd;
 uniform vec4 uTs,uCore,uHl,uWind;
 uniform mat4 uShM;
-uniform highp sampler2D tN,tF,tS,tM,tSh;
+uniform highp sampler2D tN,tF,tS,tM,tSh;uniform sampler2D tEnv;uniform highp sampler2DArray tMt;
 float sq(float x){return x*x;}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -51,8 +51,13 @@ float shadow(vec3 w){
 #ifdef SHADOWS
  vec3 s=(uShM*vec4(w,1.)).xyz;vec2 q=abs(s.xy-.5)*2.;float e=max(q.x,q.y);if(e>1.||s.z>1.)return 1.;
  vec2 t=s.xy*uShS-.5,f=fract(t);t=(floor(t)+.5)/uShS;float o=1./uShS,z=s.z-.0016;
+#ifdef SOFT
+ float k=0.,an=h2(w.xz*37.+w.y*11.)*6.2832;vec2 r1=vec2(cos(an),sin(an));for(int i=0;i<9;i++){float q=(float(i)+.5)/9.;k+=step(z-.0004,texture2D(tSh,s.xy+r1*sqrt(q)*1.9*o).r);r1=mat2(-.7374,.6755,-.6755,-.7374)*r1;}
+ return mix(k/9.,1.,smoothstep(.8,1.,e));
+#else
  float a=step(z,texture2D(tSh,t).r),b=step(z,texture2D(tSh,t+vec2(o,0.)).r),c=step(z,texture2D(tSh,t+vec2(0.,o)).r),d=step(z,texture2D(tSh,t+o).r);
  return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),1.,smoothstep(.8,1.,e));
+#endif
 #else
  return 1.;
 #endif
@@ -64,9 +69,23 @@ vec3 light(vec3 N,vec3 w,float sh){
  vec3 h=w-uLp;float hl=length(h)+.01;h/=hl;
  l+=uLi*vec3(1.,.86,.62)*smoothstep(.82,.985,dot(h,uLd))*(.25+.75*max(dot(N,-h),0.))/(1.+hl*hl*.0035);
  return l;}
-vec3 tone(vec3 c){c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.,1.),vec3(.4545));}
-vec3 grade(vec3 c){c=tone(max(c,0.));vec2 q=gl_FragCoord.xy/uRes-.5;c*=1.-dot(q,q)*.42;
- return c+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.008;}
+/* light squeezed into 0..1, so that it fits any buffer and edges stay smooth; the film curve comes later, in 12-post */
+vec3 enc(vec3 c){c=max(c,0.);return sqrt(c/(1.+max(c.r,max(c.g,c.b))));}
+vec3 dec(vec3 e){e=clamp(e,0.,1.);e*=e;return e/max(1.-max(e.r,max(e.g,e.b)),.012);}
+vec3 tone(vec3 c){return enc(c);}
+vec4 mtl(vec2 u,float k){return texture(tMt,vec3(u,k-1.));}
+/* pictures made for a screen (television, radar) turned back into light */
+vec3 scr(vec3 c){return enc(pow(max(c,0.),vec3(2.2))*1.15/uExp);}
+/* the sky in a direction, sharp (0) to blurred (6) */
+vec3 envs(vec3 v,float lod){
+#ifdef LITE
+ return mix(uAmbD*.35,mix(horizon(v),mix(uCloA,uCloB,.4),smoothstep(.05,.55,v.y)),smoothstep(-.12,.06,v.y));
+#endif
+ return dec(textureLod(tEnv,vec2(atan(v.x,v.z)*.159155+.5,asin(clamp(v.y,-1.,1.))*.318310+.5),lod).rgb);}
+/* the surface of standing water and wet asphalt */
+vec3 mirr(vec3 w,float D){vec4 a=texture2D(tN,w.xz*1.7),b=texture2D(tN,w.xz*.19+uT*.004);float pu=smoothstep(.50,.62,texture2D(tN,w.xz*.0031).g+texture2D(tN,w.xz*.027).r*.35-.12)*uWet;
+ vec2 g=(a.rg-.5)*.055*(1.-pu)+(b.rg-.5)*.03;return normalize(vec3(g.x,1.,g.y)*vec3(exp(-D/90.),1.,exp(-D/90.)));}
+vec3 grade(vec3 c){return enc(c)+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.0035;}
 `;
 /* the grade() helper reads gl_FragCoord, which only exists in fragment shaders */
 const GLV = GL.replace(/vec3 grade[\s\S]*$/, '');

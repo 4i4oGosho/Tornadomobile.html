@@ -9,7 +9,7 @@ function step(dt) {
       rigStep(dt); torch(); yardStep(dt); if (P.v > 50) award('fast');
     }
   }
-  debrisStep(dt); partsStep(dt); lightningStep(dt); shake = Math.max(0, shake - dt * 1.5); if (mode !== 'home') { const S = seer(); world(S.x, S.z); }
+  debrisStep(dt); partsStep(dt); lightningStep(dt); shake = Math.max(0, shake - dt * 1.5); if (mode !== 'home') { const S = seer(); world(S.x, S.z); } if (lapse) lapseStep(dt); if (gate) gateStep(dt);
 }
 
 /* ---------- frame loop ---------- */
@@ -22,7 +22,7 @@ function frame(now) {
   if (paused && sheetName === 'garage' && mode !== 'menu' && !document.hidden) { if (truck.rig) truck.rig(raw); camera(Math.min(raw, .1)); draw(); return; }   // the truck turns behind the open garage
   if (paused || document.hidden || covered()) return;
   try {
-    const slow = mode === 'vf' ? .3 : 1, dt = Math.min(raw, .1) * slow, n = Math.max(1, Math.ceil(dt / .034)); for (let i = 0; i < n; i++) { time += dt / n; step(dt / n); }
+    const slow = mode === 'vf' && !vid.on ? .3 : 1, dt = Math.min(raw, .1) * slow, n = Math.max(1, Math.ceil(dt / .034)); for (let i = 0; i < n; i++) { time += dt / n; step(dt / n); }
     U.uT.value = time; if (covered()) return; camera(Math.min(raw, .1)); hud(raw); if (mode === 'vf') hints(raw); if (inHunt()) tripodShots(raw); draw(); govern(raw); frameN++; errs = 0;
   } catch (e) { if (errs++ < 3) console.error(e); if (errs === 40) fail('Something broke, and for once it was not the truck. Please reload the page.'); }
 }
@@ -48,14 +48,14 @@ function init() {
   save.cars = save.cars.filter(k => CARS[k]); save.homes = save.homes.filter(k => HOMES[k]); if (!save.homes.includes('prairie')) save.homes.unshift('prairie'); if (!HOMES[save.at] || UNLOCK[save.at] > rankOf(save.rep)) save.at = 'prairie'; save.home = save.homes.includes(save.at) ? save.at : 'prairie'; for (const k in save.sights) if (!SIGHTS[k]) delete save.sights[k]; save.furn = save.furn.filter(k => FURN[k]); if (!CARS[save.car] || !save.cars.includes(save.car)) save.car = 'pickup'; if (!PAINTS[save.paint]) save.paint = 0;
   U.tN.value = makeNoise2D(); U.tN3.value = makeNoise3D();
   const f = new T3.DataTexture(new Uint8Array(FN * FN * 4), FN, FN, T3.RGBAFormat); f.wrapS = f.wrapT = T3.RepeatWrapping; f.magFilter = f.minFilter = T3.NearestFilter; U.tF.value = f; U.tS.value = makeMap(256); U.tM.value = makeMap(256);
-  ren = new T3.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }); ren.info.autoReset = false; if (!ren.capabilities.isWebGL2) throw new Error('WebGL2 is missing');
+  ren = new T3.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' }); ren.info.autoReset = false; if (!ren.capabilities.isWebGL2) throw new Error('WebGL2 is missing');
   scene = new T3.Scene(); cam = new T3.PerspectiveCamera(60, 1, .3, 4000); objMat = objMaterial(); depthMat = depthMaterial();
-  makeSky(); makeWallCloud(); rainMesh = makeRain(1500); hailMesh = makeHail(420); makeBolts(); makeGround(); makeTornado(); makeWires(); makeTruck(); makeParticles(); makeDebris(); makeTraffic(); makePeople();
+  makePost(); bakeAll(); makeSky(); makeWallCloud(); rainMesh = makeRain(1500); hailMesh = makeHail(420); makeBolts(); makeGround(); makeTornado(); makeWires(); makeTruck(); makeParticles(); makeDebris(); makeTraffic(); makePeople(); makeLeaf();
   setTier(save.set.quality === 'auto' ? autoTier() : +save.set.quality);
   if (save.pend > 0) { save.money += save.pend; save.stats.earned += save.pend; save.pend = 0; store(); }
   bindInput(); addEventListener('resize', resized);
   $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; bank(); if (inHunt() || atHome()) pauseOn(); setTimeout(() => { if (lost) fail('The graphics chip took a break. Reload the page. Your money is safe.'); }, 6000); });
-  $('gl').addEventListener('webglcontextrestored', () => { lost = false; $('loading').hidden = true; setTier(tier); cullDirty = true; if (room.id) snapWindows(); });
+  $('gl').addEventListener('webglcontextrestored', () => { lost = false; $('loading').hidden = true; bakeAll(); setTier(tier); cullDirty = true; if (room.id) snapWindows(); });
 }
 const why = e => /webgl/i.test(String(e && e.message)) || !ren ? 'This browser cannot draw the storm, because 3D graphics (WebGL 2) are switched off or missing. A current version of Chrome, Safari or Firefox will do.' : 'The game could not start. Please reload the page.';
 async function boot() {

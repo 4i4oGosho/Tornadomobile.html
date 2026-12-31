@@ -1,9 +1,9 @@
 /* ==================== 12 render: quality tiers, shadows, frame ==================== */
 const TIERS = [
-  { name: 'Low',    px: 1,    grass: 2600,  near: 34, far: 80,  steps: 15, vol: .34, sh: 0,    rain: 350, hail: 120 },
-  { name: 'Medium', px: 1.25, grass: 6500,  near: 40, far: 105, steps: 22, vol: .42, sh: 1024, rain: 700, hail: 220 },
-  { name: 'High',   px: 1.6,  grass: 13000, near: 44, far: 120, steps: 30, vol: .50, sh: 1536, rain: 1100, hail: 320 },
-  { name: 'Ultra',  px: 2,    grass: 24000, near: 48, far: 140, steps: 42, vol: .62, sh: 2048, rain: 1500, hail: 420 }
+  { name: 'Low',    px: 1,    grass: 2600,  near: 16, far: 80,  steps: 15, vol: .34, sh: 0,    rain: 350, hail: 120, msaa: 2, glow: 0, fine: 0, half: 0 },
+  { name: 'Medium', px: 1.25, grass: 6500,  near: 22, far: 105, steps: 22, vol: .42, sh: 1024, rain: 700, hail: 220, msaa: 4, glow: 1, fine: 0, half: 0 },
+  { name: 'High',   px: 1.6,  grass: 16000, near: 26, far: 125, steps: 30, vol: .50, sh: 1536, rain: 1100, hail: 320, msaa: 4, glow: 1, fine: 1, half: 1 },
+  { name: 'Ultra',  px: 2,    grass: 30000, near: 30, far: 150, steps: 42, vol: .62, sh: 2048, rain: 1500, hail: 420, msaa: 4, glow: 1, fine: 1, half: 1 }
 ];
 /* ---------- the game lies down although the phone does not ----------
    Many phones keep the screen upright. With save.set.turn the whole page is drawn a quarter turn to the right, and the player turns the phone to the left.
@@ -39,16 +39,16 @@ function setTier(n) {
   makeGrass(q); U.uShS.value = q.sh || 1024;
   if (shRT) { shRT.depthTexture.dispose(); shRT.dispose(); shRT = null; U.tSh.value = null; }
   if (q.sh) { shRT = new T3.WebGLRenderTarget(q.sh, q.sh, { depthBuffer: true, stencilBuffer: false }); shRT.depthTexture = new T3.DepthTexture(q.sh, q.sh, T3.UnsignedIntType); U.tSh.value = shRT.depthTexture; }
-  if (q.sh) DEFS.SHADOWS = 1; else delete DEFS.SHADOWS;
-  for (const m of allMats) { if (q.sh) m.defines.SHADOWS = 1; else delete m.defines.SHADOWS; m.needsUpdate = true; }
-  volMat.defines.STEPS = q.steps; volMat.needsUpdate = true;
+  if (q.sh) DEFS.SHADOWS = 1; else delete DEFS.SHADOWS; for (const [k, n] of [['LITE', 1], ['CHEAP', 2]]) if (tier < n) DEFS[k] = 1; else delete DEFS[k]; if (q.fine) DEFS.SOFT = 1; else delete DEFS.SOFT;
+  for (const m of allMats) { if (q.sh) m.defines.SHADOWS = 1; else delete m.defines.SHADOWS; for (const [k, n] of [['LITE', 1], ['CHEAP', 2]]) if (tier < n) m.defines[k] = 1; else delete m.defines[k]; if (q.fine) m.defines.SOFT = 1; else delete m.defines.SOFT; m.needsUpdate = true; }
+  volMat.defines.STEPS = q.steps; if (q.fine) volMat.defines.LIT = 1; else delete volMat.defines.LIT; volMat.needsUpdate = true;
   rainMesh.geometry.instanceCount = q.rain; hailMesh.geometry.instanceCount = q.hail; scaleK = 1; size();
 }
 function size() {
   turnScreen(); W = Math.max(1, turned ? viewH() : viewW()); H = Math.max(1, turned ? viewW() : viewH()); const q = TIERS[tier];
   const px = Math.max(.5, Math.min(devicePixelRatio || 1, q.px) * scaleK);
   ren.setPixelRatio(px); ren.setSize(W, H, false); const bw = ren.domElement.width, bh = ren.domElement.height;
-  U.uRes.value.set(bw, bh); const vw = Math.max(8, bw * q.vol | 0), vh = Math.max(8, bh * q.vol | 0); volRT.setSize(vw, vh); TU.uVt.value.set(1 / vw, 1 / vh);
+  sizePost(bw, bh); U.uRes.value.set(bw, bh); const vw = Math.max(8, bw * q.vol | 0), vh = Math.max(8, bh * q.vol | 0); volRT.setSize(vw, vh); TU.uVt.value.set(1 / vw, 1 / vh);
   const cs = getComputedStyle($('safe')); for (const [k, n] of [['t', 'Top'], ['r', 'Right'], ['b', 'Bottom'], ['l', 'Left']]) safe[k] = parseFloat(cs['padding' + n]) || 0;
   cam.aspect = W / H; cam.updateProjectionMatrix();
 }
@@ -70,5 +70,5 @@ function draw() {
   if (mode === 'home') { homeDraw(); return; } drawPeople(); drawThings();
   ren.info.reset(); U.uEye.value.copy(cam.position); cam.getWorldDirection(_sv); const l = hyp(_sv.x, _sv.z) || 1; U.uFw.value.set(_sv.x / l, _sv.z / l); if (U.uFt) U.uFt.value.set(foot.x, foot.z, mode === 'walk' || (mode === 'vf' && vfFrom === 'walk') ? 1 : 0);
   rainMesh.visible = U.uRain.value > .01; hailMesh.visible = U.uHail.value > .01;
-  cull(); renderShadows(); renderVolume(); ren.render(scene, cam);
+  cull(); drawEnv(); renderShadows(); renderVolume(); filmed(scene);
 }

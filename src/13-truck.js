@@ -4,8 +4,8 @@ const geoCache = {};
 const cached = (k, f) => geoCache[k] || (geoCache[k] = f());
 /* rebuild the model for the chosen car, paint and upgrades */
 function buildTruck(id = save.car, up = save.up, paint = save.paint) {
-  const key = [id, up.armor, up.radar, up.engine, up.tires].join(); carMat.uniforms.uPaint.value.copy(linV(PAINTS[paint][1]));
-  if (key === carId) return; carId = key; const c = carC = CARS[id], w = c.wheel;
+  const key = [id, up.armor, up.radar, up.engine, up.tires].join(); carMat.uniforms.uPaint.value.copy(linV(paintOf(CARS[id], paint)));
+  if (key === carId) { dressTruck(); return; } carId = key; const c = carC = CARS[id], w = c.wheel;
   while (truck.children.length) truck.remove(truck.children[0]);
   const add = (g, x = 0, y = 0, z = 0, s = 1, parent = truck) => { const m = new T3.Mesh(g, carMat); m.position.set(x, y, z); m.scale.setScalar(s); m.layers.enable(1); m.renderOrder = 5; parent.add(m); return m; };
   const big = Math.min(up.tires, 3) * (c.tire || .045), off = c.knobby || up.tires > 0, lift = big * .9;
@@ -21,6 +21,7 @@ function buildTruck(id = save.car, up = save.up, paint = save.paint) {
   skirt = null; if (c.skirt) skirt = add(cached('skirt' + id, c.skirt), 0, .32, 0, 1, body); truck.rig = c.rig ? c.rig(add, body) : null; blob.scale.set(w.x * 2 + 1.42, 1, c.len * 2.4);
   wheels = []; const wr = w.r + big, wg = cached('w' + id + (off ? 1 : 0) + big, () => wheelGeo(wr, w.w + big * .7, off ? 1 : 0));
   for (const z of w.all || [w.zf, w.zr]) for (const x of [w.x, -w.x]) { const g = new T3.Group(); g.position.set(x, wr, z); const m = add(wg, 0, 0, 0, 1, g); truck.add(g); wheels.push({ g, m, front: z > 0, x, z, r: wr }); }
+  dressTruck();
 }
 function makeTruck() {
   carMat = objMaterial({ uEm: { value: carEm } }); cutCab(carMat); truck = new T3.Group(); truck.rotation.order = 'YXZ'; scene.add(truck);

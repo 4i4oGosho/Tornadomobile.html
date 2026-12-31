@@ -8,6 +8,8 @@ const MOODS = {
   dust:   { name: 'Dust haze',   sun: [-.70, .30, .65], sunC: [2.5, 1.45, .70], ambU: [.30, .27, .24], ambD: [.17, .11, .07], hzC: [.23, .165, .115], hzW: [1.20, .70, .33], zen: [.50, .44, .36], cloA: [.040, .034, .032], cloB: [.24, .205, .175], core: [.085, .070, .058], exp: .98, night: 0, lamps: .3 },
   sea:    { name: 'Sea light',   sun: [.80, .20, .57], sunC: [2.1, 1.45, .85], ambU: [.24, .32, .36], ambD: [.12, .13, .12], hzC: [.115, .180, .205], hzW: [1.05, .74, .44], zen: [.34, .47, .52], cloA: [.020, .032, .040], cloB: [.160, .210, .225], core: [.050, .074, .084], exp: 1.02, night: 0, lamps: .3 }
 };
+/* real storms are greyer than paintings of them */
+for (const k in MOODS) for (const c of ['sunC', 'hzC', 'hzW', 'cloA', 'cloB', 'core', 'zen', 'ambU', 'ambD']) { const a = MOODS[k][c], l = a[0] * .26 + a[1] * .64 + a[2] * .10, s = c === 'sunC' || c === 'hzW' ? .26 : k === 'teal' || k === 'violet' ? .42 : .30; for (let i = 0; i < 3; i++) a[i] = lerp(a[i], l, s); }
 let moodKey = 'golden';
 function applyMood(k) {
   const m = MOODS[moodKey = k];

@@ -42,9 +42,9 @@ function makeNoise2D() {
   t.wrapS = t.wrapT = T3.RepeatWrapping; t.magFilter = T3.LinearFilter; t.minFilter = T3.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }
-/* 48^3 volume: R soft, G fine. Used by the tornado. */
+/* 64^3 volume: R soft, G fine. Used by the tornado. */
 function makeNoise3D() {
-  const n = 48, out = new Uint8Array(n * n * n * 4);
+  const n = 64, out = new Uint8Array(n * n * n * 4);
   const lattice = (per, seed) => { const g = new Float32Array(per * per * per * 3), r = rngOf(seed); for (let i = 0; i < g.length; i += 3) { const z = r() * 2 - 1, a = r() * TAU, s = Math.sqrt(1 - z * z); g[i] = cos(a) * s; g[i + 1] = sin(a) * s; g[i + 2] = z; } return g; };
   const add = (buf, per, seed, w) => {
     const g = lattice(per, seed), k = per / n;
@@ -60,7 +60,7 @@ function makeNoise3D() {
   };
   const a = new Float32Array(n * n * n), b = new Float32Array(n * n * n);
   add(a, 4, 1, 1); add(a, 8, 2, .55); add(a, 16, 3, .28);
-  add(b, 12, 4, 1); add(b, 24, 5, .5);
+  add(b, 16, 4, 1); add(b, 32, 5, .55);
   for (let i = 0; i < a.length; i++) { out[i * 4] = clamp((a[i] * .78 + .5) * 255, 0, 255); out[i * 4 + 1] = clamp((b[i] * .85 + .5) * 255, 0, 255); out[i * 4 + 2] = out[i * 4]; out[i * 4 + 3] = 255; }
   const t = new T3.Data3DTexture(out, n, n, n);
   t.format = T3.RGBAFormat; t.wrapS = t.wrapT = t.wrapR = T3.RepeatWrapping; t.magFilter = t.minFilter = T3.LinearFilter; t.needsUpdate = true;

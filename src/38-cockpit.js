@@ -5,21 +5,22 @@ const PITS = {
   pickup: { e: [.36, 1.55, .02], b: [.86, 1.17, .97], t: [.74, 1.78, .50], back: -.56, dash: '#3a2f27', trim: '#b8a888', seat: '#7d5a3a', pend: 'pine' },
   van:    { e: [.42, 1.80, .62], b: [.90, 1.34, 1.52], t: [.86, 2.16, .98], back: -.30, dash: '#2b3236', trim: '#5a666a', seat: '#34424a', pend: 'dice' },
   dune:   { e: [.36, 1.56, -.22], b: [.70, 1.25, .62], t: [.66, 1.94, .60], back: -.50, dash: '#22282a', trim: '#22282a', seat: '#1c2021', open: 1, pend: 'dice' },
-  anvil:  { e: [.36, 1.76, .52], b: [.92, 1.46, 1.48], t: [.82, 1.98, .94], back: -.60, dash: '#23292b', trim: '#4a5456', seat: '#2a2f31', plate: 1, pend: 'tag' },
+  anvil:  { e: [.40, 1.86, .52], b: [.94, 1.48, 1.46], t: [.84, 2.06, .96], back: -.60, dash: '#23292b', trim: '#4a5456', seat: '#2a2f31', plate: 1, pend: 'tag' },
   comet:  { e: [.33, 1.17, -.36], b: [.70, .95, .62], t: [.55, 1.36, -.10], back: -.95, dash: '#1f2224', trim: '#8a2a20', seat: '#8a2a20', pend: 'dice' },
   nomad:  { e: [.42, 1.72, 1.38], b: [.92, 1.32, 2.22], t: [.86, 2.02, 1.74], back: .50, dash: '#6a5238', trim: '#c9b68e', seat: '#8c6a4a', pend: 'pine' },
-  brute:  { e: [.38, 1.68, .84], b: [.92, 1.33, 1.78], t: [.82, 1.90, 1.08], back: -.40, dash: '#22282a', trim: '#5a5f52', seat: '#2a2f31', plate: 1, pend: 'tag' },
+  dom2:   { e: [.40, 1.62, .20], b: [.92, 1.26, 1.38], t: [.76, 1.86, .66], back: -.90, dash: '#1c2022', trim: '#4b4f50', seat: '#2a2e30', pend: 'tag' },
+  brute:  { e: [.38, 1.74, .62], b: [.92, 1.40, 1.78], t: [.80, 1.95, 1.02], back: -.60, dash: '#22282a', trim: '#5a5f52', seat: '#2a2f31', plate: 1, pend: 'tag' },
   dish:   { e: [.50, 2.12, 1.84], b: [1.02, 1.70, 2.80], t: [.96, 2.44, 2.38], back: 1.02, dash: '#30373a', trim: '#8d9694', seat: '#2f4a5c', pend: 'pine' },
-  titan:  { e: [.46, 2.52, .98], b: [1.20, 2.16, 2.08], t: [1.06, 2.80, 1.44], back: -.30, dash: '#1e2426', trim: '#454d4a', seat: '#23292b', plate: 1, pend: 'tag' }
+  titan:  { e: [.46, 2.04, .92], b: [1.02, 1.62, 1.86], t: [.90, 2.24, 1.30], back: -.50, dash: '#1e2426', trim: '#454d4a', seat: '#23292b', plate: 1, pend: 'tag' }
 };
 let cock = null, cockKey = '', cockMat = null, pitScr = null; const cutU = { value: new T3.Vector2(-99, 99) }, pitEm = EM.slice(), pit = { a: 0, pa: 0, pv: 0, wipe: 0, sp: 0, rp: 0, lat: 0 };
 const inPit = () => mode === 'drive' && save.set.view === 'first' && !P.fly && view !== 'garage';
 /* the body of the vehicle disappears around the driver: everything behind the foot of the windshield and above the doors */
-function cutCab(m) { m.uniforms.uCut = cutU; m.fragmentShader = m.fragmentShader.replace('varying vec3 w,n,c,lp,ge;', 'uniform vec2 uCut;varying vec3 w,n,c,lp,ge;').replace('void main(){vec3 N', 'void main(){if(lp.z<uCut.x&&lp.y>uCut.y)discard;vec3 N'); }
+function cutCab(m) { m.uniforms.uCut = cutU; m.fragmentShader = m.fragmentShader.replace('varying vec3 w,n,c,lp,ge,tq;', 'uniform vec2 uCut;varying vec3 w,n,c,lp,ge,tq;').replace('void main(){vec3 N', 'void main(){if(lp.z<uCut.x&&lp.y>uCut.y)discard;vec3 N'); }
 function buildPit() {
   const id = carId.split(',')[0], key = id + save.look.jacket + save.look.skin + save.paint; if (key === cockKey) return; cockKey = key;
-  if (!cockMat) { cockMat = objMaterial({ uEm: { value: pitEm } }); pitScr = new T3.Mesh(new T3.PlaneGeometry(1, 1), mat(`varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, `uniform sampler2D tR;varying vec2 q;void main(){vec3 c=texture2D(tR,q).rgb;gl_FragColor=vec4(c*(.85+.15*sin(q.y*300.)),1.);}`, {}, { tR: { value: new T3.CanvasTexture($('rc')) } })); pitScr.material.uniforms.tR.value.generateMipmaps = false; pitScr.material.uniforms.tR.value.minFilter = T3.LinearFilter; }
-  if (cock) cock.traverse(o => { if (o.geometry && o !== pitScr) o.geometry.dispose(); }); cock = new T3.Group(); const Q = PITS[id], [ex_, ey_, ez] = Q.e, [bw, by, bz] = Q.b, [tw, ty, tz] = Q.t, r = Q.back, L = [], pl = Q.plate, dy = Math.max(by + .02, ey_ - .29), so = { g: .15 }, jk = JACKETS[save.look.jacket][1], sk = SKINS[save.look.skin], paint = PAINTS[save.paint][1];
+  if (!cockMat) { cockMat = objMaterial({ uEm: { value: pitEm } }); pitScr = new T3.Mesh(new T3.PlaneGeometry(1, 1), mat(`varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, `uniform sampler2D tR;varying vec2 q;void main(){vec3 c=texture2D(tR,q).rgb;gl_FragColor=vec4(scr(c*(.85+.15*sin(q.y*300.))),1.);}`, {}, { tR: { value: new T3.CanvasTexture($('rc')) } })); pitScr.material.uniforms.tR.value.generateMipmaps = false; pitScr.material.uniforms.tR.value.minFilter = T3.LinearFilter; }
+  if (cock) cock.traverse(o => { if (o.geometry && o !== pitScr) o.geometry.dispose(); }); cock = new T3.Group(); const Q = PITS[id], [ex_, ey_, ez] = Q.e, [bw, by, bz] = Q.b, [tw, ty, tz] = Q.t, r = Q.back, L = [], pl = Q.plate, dy = Math.max(by + .02, ey_ - .29), so = { g: .15 }, jk = JACKETS[save.look.jacket][1], sk = SKINS[save.look.skin], paint = paintOf(CARS[id], save.paint);
   const add = (parts, x = 0, y = 0, z = 0, to = cock) => { const m = new T3.Mesh(mk(parts, { ao: 0 }), cockMat); m.position.set(x, y, z); m.renderOrder = 6; to.add(m); return m; };
   /* dashboard: a rounded pad, a hood over the gauges, a shelf below with radio, vents, buttons */
   const dz = ez + .60, dl = bz - dz + .04, dw = bw * 2 - .02; L.push([cbox(dw, .13, dl, .045), Q.dash, [0, dy - .065, dz + dl / 2], [0, 0, 0], so], [cbox(dw, .30, .16, .03), Q.dash, [0, dy - .24, dz + .12], [-.16, 0, 0], { m: .8 }], [box(dw * .98, .014, .012), Q.trim, [0, dy - .112, dz + .035], [0, 0, 0], { g: .5 }]);

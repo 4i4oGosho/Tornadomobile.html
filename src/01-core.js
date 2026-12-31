@@ -24,16 +24,17 @@ const hash2 = (a, b, s) => rngOf(Math.imul(a, 374761393) + Math.imul(b, 66826526
 const SAVE_KEY = 'storm1', ALBUM_KEY = 'storm1.album';
 const UP0 = { engine: 0, armor: 0, radar: 0, tires: 0, film: 0, probe: 0, tele: 0, wide: 0 };
 /* gear by level, looks of the player. The numbers next to them are the highest allowed values */
-const GEAR0 = { kit: 0, helmet: 0, light: 0, rocket: 0, drone: 0, balloon: 0, tripod: 0, mast: 0 }, GEARN = { kit: 3, helmet: 1, light: 1, rocket: 3, drone: 2, balloon: 2, tripod: 1, mast: 2 };
+const GEAR0 = { kit: 0, helmet: 0, light: 0, rocket: 0, drone: 0, balloon: 0, tripod: 0, mast: 0, video: 0, acam: 0, sensor: 0, pod: 0, beam: 0 }, GEARN = { kit: 3, helmet: 1, light: 1, rocket: 3, drone: 2, balloon: 2, tripod: 1, mast: 2, video: 3, acam: 3, sensor: 3, pod: 2, beam: 3 };
 const LOOK0 = { jacket: 0, skin: 1, hat: 0 }, LOOKN = { jacket: 7, skin: 4, hat: 4 }, GNOMES = 14;
 const SET0 = { units: 'metric', quality: 'auto', steer: 'slider', sens: 1, assist: true, haptics: true, music: true, view: 'first', lefty: false, turn: false };
 const save = {
   v: 3, money: 0, day: 1, best: 0, mute: false, rep: 0,
   up: { ...UP0 }, set: { ...SET0 }, cars: ['pickup'], car: 'pickup', paint: 0,
-  seen: {}, ach: {}, stats: { hunts: 0, photos: 0, earned: 0, km: 0, flights: 0, warned: 0, probes: 0, wrecks: 0, maxEf: 0, walked: 0, rescued: 0, pets: 0, hail: 0, slept: 0, scans: 0, catcher: 0, helped: 0, surveys: 0 }, tut: false,
+  seen: {}, ach: {}, stats: { hunts: 0, photos: 0, earned: 0, km: 0, flights: 0, warned: 0, probes: 0, wrecks: 0, maxEf: 0, walked: 0, rescued: 0, pets: 0, hail: 0, slept: 0, scans: 0, catcher: 0, helped: 0, surveys: 0, clips: 0 }, tut: false,
   auto: -1, pend: 0,                                                   // quality level found on this device; money of an interrupted hunt
   gear: { ...GEAR0 }, look: { ...LOOK0 }, homes: ['prairie'], home: 'prairie', furn: [], gnomes: [],
   clock: 7.3, at: 'prairie', done: -1, sights: {}, used: {},                    // hour of the day, region you are in, storms of today that already came, subjects photographed
+  dev: [],                                                             // cameras and radars that are up: { k: acam or pod, on: hood, roof, side, tail, ground or lost, at, x, z, a, day }
   rest: 0, hints: {}, news: null, deal: 0                              // bonus from a good night, hints already seen, last hunt for the TV news, day of the last bargain
 };
 const FRESH_SAVE = JSON.stringify(save);
@@ -52,8 +53,13 @@ function loadSave(raw) {
   if (!(s.v >= 3) || !['first', 'chase'].includes(save.set.view)) save.set.view = 'first';   // since version 4 you look through your own eyes; the old view is a setting
   if (Array.isArray(s.cars)) save.cars = [...new Set(['pickup', ...s.cars.filter(c => typeof c === 'string')])];
   if (typeof s.car === 'string' && save.cars.includes(s.car)) save.car = s.car;
-  save.paint = clamp(Math.round(num(s.paint, 0)), 0, 7);
+  save.paint = clamp(Math.round(num(s.paint, 0)), 0, 8);
   if (isObj(s.gear)) for (const k in GEAR0) save.gear[k] = clamp(Math.round(num(s.gear[k], 0)), 0, GEARN[k]);
+  if (Array.isArray(s.dev)) for (const q of s.dev) {
+    if (!isObj(q) || !['acam', 'pod'].includes(q.k) || save.dev.filter(o => o.k === q.k).length >= save.gear[q.k]) continue;
+    if (q.on === 'ground') { if (typeof q.at === 'string' && [q.x, q.z].every(v => Math.abs(num(v, 1e9)) < 1e6)) save.dev.push({ k: q.k, on: q.on, at: q.at, x: q.x, z: q.z, a: num(q.a, 0) }); }
+    else if (q.on === 'lost') save.dev.push({ k: q.k, on: q.on, day: num(q.day, 1) }); else if (['hood', 'roof', 'side', 'tail'].includes(q.on) && !save.dev.some(o => o.on === q.on)) save.dev.push({ k: q.k, on: q.on });
+  }
   if (isObj(s.look)) for (const k in LOOK0) save.look[k] = clamp(Math.round(num(s.look[k], LOOK0[k])), 0, LOOKN[k]);
   if (Array.isArray(s.homes)) save.homes = [...new Set(['prairie', ...s.homes.filter(c => typeof c === 'string')])]; if (typeof s.home === 'string' && save.homes.includes(s.home)) save.home = s.home;
   if (Array.isArray(s.furn)) save.furn = [...new Set(s.furn.filter(c => typeof c === 'string'))].slice(0, 60); if (Array.isArray(s.gnomes)) save.gnomes = [...new Set(s.gnomes.filter(n => Number.isInteger(n) && n >= 0 && n < GNOMES))];

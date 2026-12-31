@@ -4,7 +4,7 @@ const PANE_D = 12, PANE_T = 1.5;                                       // the vi
 function makeRoomKit() {
   roomScene = new T3.Scene(); roomMat = roomMaterial(); for (const k of 'fblr') { snaps[k] = new T3.WebGLRenderTarget(512, 256, { depthBuffer: true }); snaps[k].texture.generateMipmaps = false; }
   shell = new T3.Mesh(new T3.BufferGeometry(), roomMat); shell.frustumCulled = false; roomScene.add(shell);
-  screenM = new T3.Mesh(new T3.PlaneGeometry(1, 1), mat(`varying vec2 q;varying vec3 w;void main(){q=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`, `uniform sampler2D tTv;varying vec2 q;varying vec3 w;void main(){vec3 c=texture2D(tTv,q).rgb;vec2 e=abs(q-.5)*2.;c*=1.05-.12*dot(e*e,e*e);gl_FragColor=vec4(c,1.);}`, {}, { tTv: { value: tv.tex() } })); screenM.visible = false; roomScene.add(screenM);
+  screenM = new T3.Mesh(new T3.PlaneGeometry(1, 1), mat(`varying vec2 q;varying vec3 w;void main(){q=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`, `uniform sampler2D tTv;varying vec2 q;varying vec3 w;void main(){vec3 c=texture2D(tTv,q).rgb;vec2 e=abs(q-.5)*2.;c*=1.05-.12*dot(e*e,e*e);gl_FragColor=vec4(scr(c),1.);}`, {}, { tTv: { value: tv.tex() } })); screenM.visible = false; roomScene.add(screenM);
   picCv = document.createElement('canvas'); picCv.width = 1024; picCv.height = 512; picTex = new T3.CanvasTexture(picCv); picTex.generateMipmaps = false; picTex.minFilter = T3.LinearFilter; picMat = roomMaterial({ PIC: 1 }, { tPic: { value: picTex } });
   fanM = new T3.Mesh(mk([[cyl(.09, .09, .12, 14), '#f4efe4', [0, 0, 0], [0, 0, 0], { s: 1 }], ...[0, 1, 2, 3, 4].map(i => { const a = i * TAU / 5; return [box(.62, .012, .13), '#b98f5c', [cos(a) * .42, 0, -sin(a) * .42], [.12, a, 0], wd]; }), [sph(.09, 12, 8), '#fff0cc', [0, -.10, 0], [0, 0, 0], { e: 1, s: 1 }]], { ao: 0 }), roomMat); fanM.visible = false; roomScene.add(fanM);
 }
@@ -65,13 +65,13 @@ function hangPictures(Q) {
 /* ---------- the view outside: one picture for every wall that has a window ---------- */
 let snapping = false;
 function snapWindows(only) {
-  const b = room.base, keep = [cam.fov, cam.aspect, cam.near, U.uRes.value.x, U.uRes.value.y], sides = only || [...new Set(room.wins.map(q => q[0]))], tv0 = truck.visible, id = room.id === 'nomad' ? null : homeObj.id; if (cam.view) cam.clearViewOffset(); if (id) gone.set(id, 1); snapping = true; const self = peeps.self; peeps.self = false; truck.visible = blob.visible = room.id !== 'nomad';
+  const b = room.base, at = cam.position.clone(), q0 = cam.quaternion.clone(), keep = [cam.fov, cam.aspect, cam.near, U.uRes.value.x, U.uRes.value.y], sides = only || [...new Set(room.wins.map(q => q[0]))], tv0 = truck.visible, id = room.id === 'nomad' ? null : homeObj.id; if (cam.view) cam.clearViewOffset(); if (id) gone.set(id, 1); snapping = true; const self = peeps.self; peeps.self = false; truck.visible = blob.visible = room.id !== 'nomad';
   try {
     crewHome(true); drawPeople(); drawThings(); U.uRes.value.set(512, 256); cam.fov = 2 * Math.atan(PANE_T / 2) * 180 / Math.PI; cam.aspect = 2; cam.near = .3; cam.updateProjectionMatrix(); rainMesh.visible = hailMesh.visible = false; if (U.uFt) U.uFt.value.set(0, 0, 0);
     for (const s of sides) {
-      const S = SIDES[s], a = b.a + S.a, [x, z] = placeAt({ x: b.x, z: b.z, a: b.a }, -S.n[0] * room.W / 2, -S.n[2] * room.D / 2 + b.dz); cam.position.set(x, b.y + 1.6, z); cam.lookAt(x + sin(a) * 9, b.y + 1.6, z + cos(a) * 9); cam.updateMatrixWorld(); U.uEye.value.copy(cam.position); U.uFw.value.set(sin(a), cos(a)); world(x, z, true); cullDirty = true; cull(); renderShadows(); renderVolume(); ren.setRenderTarget(snaps[s]); ren.render(scene, cam); ren.setRenderTarget(null);
+      const S = SIDES[s], a = b.a + S.a, [x, z] = placeAt({ x: b.x, z: b.z, a: b.a }, -S.n[0] * room.W / 2, -S.n[2] * room.D / 2 + b.dz); cam.position.set(x, b.y + 1.6, z); cam.lookAt(x + sin(a) * 9, b.y + 1.6, z + cos(a) * 9); cam.updateMatrixWorld(); U.uEye.value.copy(cam.position); U.uFw.value.set(sin(a), cos(a)); world(x, z, true); cullDirty = true; cull(); drawEnv(true); renderShadows(); renderVolume(); ren.setRenderTarget(snaps[s]); ren.render(scene, cam); ren.setRenderTarget(null);
     }
-  } finally { if (id) gone.delete(id); cullDirty = true; snapping = false; peeps.self = self; truck.visible = blob.visible = tv0; [cam.fov, cam.aspect, cam.near] = keep; U.uRes.value.set(keep[3], keep[4]); cam.updateProjectionMatrix(); crewHome(false); }
+  } finally { if (id) gone.delete(id); cullDirty = true; snapping = false; peeps.self = self; truck.visible = blob.visible = tv0; [cam.fov, cam.aspect, cam.near] = keep; U.uRes.value.set(keep[3], keep[4]); cam.position.copy(at); cam.quaternion.copy(q0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); crewHome(false); }
 }
 /* people and the dog are drawn with the same meshes outside and inside; they only change the stage and the light */
 const indoors = ['dogB', 'dogH', 'dogL', 'dogT'];
@@ -106,15 +106,23 @@ function roomLight() {
   for (let i = 0; i < 3; i++) { const L = Q.lamps[i]; RU.uLq.value[i].set(...(L || [0, -9, 0])); const w = L ? L[3] * on * (Q.tiny ? .8 : 1.5) : 0; RU.uLc.value[i].set(w * 1.35, w * .92, w * .50); } RU.uEm.value[1] = room.lamps ? lerp(1.1, 1.7, eve) : .02; RU.uEm.value[2] = 1.1;
 }
 /* step through a front door, or into the camper */
-function goInside(id = save.home, quiet) {
-  if (!homeObj || !PLANS[id]) return; if (mode === 'drone') droneOff(); dr.out = dr.back = false; me = foot; foot.down = false; foot.low = 0; foot.fly = 0; if (id !== 'nomad') { const D = DOORS[homeObj.k], [x, z] = placeAt(homeObj, D[0], D[1] + .4); Object.assign(foot, { x, z, y: height(x, z) }); if (hunt && hunt.film < hunt.filmMax) { hunt.film = hunt.filmMax; if (!quiet) toast('Film refilled', 'good'); } foot.hp = 100; } release(); if (sheetOpen) closeSheet(); tips.stop(); hush(); const o = homeObj, van = id === 'nomad'; room.base = van ? { x: P.x, z: P.z, a: P.h, y: P.y + .95, dz: -.86 } : { x: o.x, z: o.z, a: o.a, y: o.y + { prairie: .4, desert: .15, coast: 3.25 }[id], dz: 0 };
-  buildRoom(id); snapWindows(); roomLight(); const S = room.plan.start; Object.assign(room, { x: S[0], z: S[1], yaw: S[2], tilt: -.06, y: van ? 1.5 : 1.62, vx: 0, vz: 0, v: 0, ph: 0, sit: null, look: 0, dragT: -9, sitT: 0, idle: 0 }); foot.v = 0; foot.busy = null; peeps.self = false; const [dx, dz] = van ? [-.1, .1] : placeAt({ x: S[0], z: S[1], a: S[2] }, .7, .9); Object.assign(dog, { x: dx, z: dz, y: 0, h: S[2] + Math.PI, v: 0, idle: 2, sit: 1, lie: 0, wag: 1, zoom: 0, nap: null, want: false, tired: 0 }); inRoom(dog, .2);
+/* the room is built, and its windows are painted, before anybody goes in */
+function prepRoom(id) {
+  const o = homeObj, van = id === 'nomad'; room.base = van ? { x: P.x, z: P.z, a: P.h, y: P.y + .95, dz: -.86 } : { x: o.x, z: o.z, a: o.a, y: o.y + { prairie: .4, desert: .15, coast: 3.25 }[id], dz: 0 };
+  buildRoom(id); snapWindows(); roomLight(); const S = room.plan.start; Object.assign(room, { x: S[0], z: S[1], yaw: S[2], tilt: -.06, y: van ? 1.5 : 1.62, vx: 0, vz: 0, v: 0, ph: 0, sit: null, look: 0, dragT: -9, sitT: 0, idle: 0 });
+}
+function dogIn() { const S = room.plan.start, [dx, dz] = room.id === 'nomad' ? [-.1, .1] : placeAt({ x: S[0], z: S[1], a: S[2] }, .7, .9); Object.assign(dog, { x: dx, z: dz, y: 0, h: S[2] + Math.PI, v: 0, idle: 2, sit: 1, lie: 0, wag: 1, zoom: 0, nap: null, want: false, tired: 0 }); inRoom(dog, .2); }
+function goInside(id = save.home, quiet, ready) {
+  if (!homeObj || !PLANS[id]) return; if (mode === 'drone') droneOff(); dr.out = dr.back = false; me = foot; foot.down = false; foot.low = 0; foot.fly = 0; if (id !== 'nomad') { const D = DOORS[homeObj.k], [x, z] = placeAt(homeObj, D[0], D[1] + .4); Object.assign(foot, { x, z, y: height(x, z) }); if (hunt && hunt.film < hunt.filmMax) { hunt.film = hunt.filmMax; if (!quiet) toast('Film refilled', 'good'); } foot.hp = 100; } release(); if (sheetOpen) closeSheet(); tips.stop(); hush(); if (!ready || room.id !== id) prepRoom(id); else crewHome(false); foot.v = 0; foot.busy = null; peeps.self = false; dogIn();
   mode = 'home'; paused = false; cam.near = .05; camFirst = true; deedT = 0; deed = null; hudMode(); snd.pause(false); last = performance.now();
 }
 /* leave the room without choosing where to go */
 function roomOff() { if (!room.id) return; dropHeld(); room.stash[room.id] = room.loose; room.shower = room.tap = false; room.darts = null; room.radio = 0; room.alarm = 0; dog.job = null; dog.fast = 0; room.id = ''; room.sit = null; room.party = false; room.look = 0; RU.uParty.value = 0; tv.off(true); crewHome(true); if (cam.view) cam.clearViewOffset(); cam.near = .3; cam.updateProjectionMatrix(); foot.pose = ''; dog.nap = null; }
-function goOut() {
-  const van = room.id === 'nomad'; snd.door(); fade(() => { roomOff(); mode = 'walk'; me = foot; release(); const o = homeObj, D = DOORS[o.k], [x, z] = van ? placeAt(P, -carC.wheel.x - 1.1, -.2) : placeAt(o, D[0], D[1] + .5), a = van ? P.h - Math.PI / 2 : o.a; Object.assign(foot, { x, z, y: height(x, z), h: a, yaw: a, tilt: .02 }); const [dx, dz] = placeAt({ x, z, a }, -1.1, 1.5); Object.assign(dog, { x: dx, z: dz, y: height(dx, dz), h: a }); Object.assign(foot, { vx: 0, vz: 0, v: 0, down: false, low: 0, busy: null, safe: 2 }); camFirst = true; deed = null; deedT = 0; world(x, z, true); cullDirty = true; hudMode(); last = performance.now(); });
+const outSpot = van => { const o = homeObj, D = DOORS[o.k], [x, z] = van ? placeAt(P, -carC.wheel.x - 1.1, .52) : placeAt(o, D[0], D[1] + .5); return [x, z, van ? P.h - Math.PI / 2 : o.a]; };
+function dogOutside(van) { const [x, z, a] = outSpot(van), [dx, dz] = placeAt({ x, z, a }, -1.1, 1.5); Object.assign(dog, { x: dx, z: dz, y: height(dx, dz), h: a }); }
+/* on the other side of the front door, at once */
+function outNow() {
+  const van = room.id === 'nomad'; roomOff(); mode = 'walk'; me = foot; release(); const [x, z, a] = outSpot(van); Object.assign(foot, { x, z, y: height(x, z), h: a, yaw: a, tilt: .02 }); dogOutside(van); Object.assign(foot, { vx: 0, vz: 0, v: 0, down: false, low: 0, busy: null, safe: 2 }); camFirst = true; deed = null; deedT = 0; world(x, z, true); cullDirty = true; hudMode(); last = performance.now();
 }
 
 /* ---------- walking inside ---------- */
@@ -145,7 +153,7 @@ function homeCamera(dt, por) {
   const p = m.tilt, j = calm ? 0 : shake * .03; cam.position.copy(eye); cam.position.x += (R() - .5) * j; cam.position.y += (R() - .5) * j; cam.lookAt(eye.x + sin(m.yaw) * cos(p), eye.y + sin(p), eye.z + cos(m.yaw) * cos(p)); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }
 function homeLook(dx, dy) { if (room.look) { foot.h = wrapA(foot.h + dx * .01); return; } const k = cam.fov / 55; room.dragT = time; room.yaw = wrapA(room.yaw - dx * .0062 * k); room.tilt = clamp(room.tilt - dy * .0046 * k, -1.2, 1.1); }
-function homeDraw() { if (!room.id) return; drawPeople(); drawThings(); ren.info.reset(); U.uEye.value.copy(cam.position); ren.render(roomScene, cam); }
+function homeDraw() { if (!room.id) return; drawPeople(); drawThings(); ren.info.reset(); U.uEye.value.copy(cam.position); POST.ap = 0; filmed(roomScene); }
 
 /* ---------- everything you can use ---------- */
 function sitDown(q) { const [x, z] = placeAt({ x: q.x, z: q.z, a: q.ry }, 0, q.k === 'bench' ? .05 : .02); room.sit = { x, z, y: q.k === 'bench' ? 1.18 : 1.10, q }; room.sitT = 0; room.dragT = -9; room.rise = 1; snd.step(0, 3); hudMode(); sitHud(); }

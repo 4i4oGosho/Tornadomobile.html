@@ -40,11 +40,11 @@ vec4 dens(vec3 p){float y=p.y-uTor.y,h=clamp(y/H,0.,1.);vec2 c=p.xz-uTor.xz-axis
  float an=uSw.w-h*4.5;vec2 u=rot(an)*c;
  vec3 a=texture(tN3,vec3(u.x/(d+rr*.35)*.42,h*2.3-uT*.05,u.y/(d+rr*.35)*.42)+vec3(0.,d/(rr+8.)*.22,0.)).rgb;
  vec3 b=texture(tN3,vec3(u.x*.0105,y*.0105-uT*.10,u.y*.0105)).rgb;
- float n=a.r*.62+b.g*.38,e;
+ float n=a.r*.50+b.g*.28+b.r*.22,e;
  if(uMu>.5){float m=9.;for(int i=0;i<4;i++){float fi=float(i)*1.5708+uSw.w*.62-h*2.2;vec2 o=vec2(cos(fi),sin(fi))*rr*(.60-.16*h);float r2=rr*(.30+.24*h+.05*sin(fi*3.+uT));m=min(m,length(c-o)/r2);}
   e=(1.-m)*1.1+(n-.5)*1.5;float core=(1.-d/rr)*.9+(n-.5)*1.6-.62*(1.-smoothstep(.12,.55,h));e=max(e,core);}
- else e=(rr-d)/(rr*.42+3.)+(n-.5)*(1.15+.9*h);
- float f=smoothstep(.02,.72,e);
+ else e=(rr-d)/(rr*.26+2.5)+(n-.5)*(1.25+.9*h);
+ float f=smoothstep(.02,.55,e);
  f*=mix(1.,smoothstep(.10,.62,d/rr),.8*(1.-uMu));                   /* the eye is hollow */
  float g=1.-uTs.z;f*=smoothstep(g-.02,g+.16,h+(n-.5)*.14)*(1.-smoothstep(.93,1.,h));
  /* dust and debris thrown up around the base */
@@ -62,9 +62,16 @@ void main(){vec3 ro=uEye,rd=normalize(uCf+uCx*q.x+uCy*q.y);gl_FragColor=vec4(0.)
  float N=float(STEPS),st=(t1-t0)/N,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  vec3 L=vec3(0.);float T=1.;vec3 hz=horizon(rd);float bk=smoothstep(-.1,.95,dot(normalize(rd.xz+vec2(1e-4,0.)),uSunH));
  for(int i=0;i<STEPS;i++){float t=t0+(float(i)+j)*st;vec3 p=ro+rd*t;vec4 k=dens(p);if(k.x<.004)continue;
-  float a=1.-exp(-k.x*st*.085);float h=(p.y-uTor.y)/H;
-  float s=k.w*.5+.5;float li=pow(s,4.5)*(.25+1.3*k.z*k.z)*(1.-.40*k.x);
-  vec3 cl=mix(uCloA*1.5,uCloB*1.10,.10+.95*k.z*k.z)*mix(1.,.60,h)*mix(1.,.46,bk)+uSunC*(li*mix(.40,.26,h)+.085*bk*bk*sq(1.-min(k.x,1.)));
+  float a=1.-exp(-k.x*st*.13);float h=(p.y-uTor.y)/H;
+  float s=k.w*.5+.5,oc=1.;
+#ifdef LIT
+  {float R=rad(clamp(h,0.,1.));vec3 q1=p+vec3(uSunD.x,max(uSunD.y,.12),uSunD.z)*(R*.30+4.);vec3 q2=p+vec3(uSunD.x,.2,uSunD.z)*(R*.85+9.);oc=exp(-(dens(q1).x*1.5+dens(q2).x*1.3));}
+  float li=(.16+.95*k.z)*oc*(.30+.70*s);
+#else
+  float li=pow(s,3.)*(.25+1.3*k.z*k.z)*(1.-.40*k.x);
+#endif
+  float cr0=smoothstep(.30,.72,k.z);
+  vec3 cl=mix(uCloA*1.1,uCloB*1.25,.06+.94*cr0*cr0)*mix(1.10,.55,h)*mix(1.,.40,bk)*(.55+.45*oc)+uSunC*(li*mix(.46,.30,h)+.12*bk*bk*sq(1.-min(k.x,1.)));
   vec3 du=uDust*(.42+1.05*k.z)*(uAmbU*1.35+uSunC*(.12+.62*li));
   vec3 c3=mix(cl,du,clamp(k.y,0.,1.));
   c3+=uFl*vec3(.55,.68,1.)*(.10+.75*k.z)*(.35+.65*smoothstep(-.6,.9,dot(normalize(uFlP-uTor.xz+.01),normalize(p.xz-uTor.xz+.01))));
@@ -79,7 +86,7 @@ void main(){vec3 ro=uEye,rd=normalize(uCf+uCx*q.x+uCy*q.y);gl_FragColor=vec4(0.)
   /* full-screen composite placed at the depth of the funnel, so nearer things cover it */
   volMesh = new T3.Mesh(tri, mat(
     `uniform float uDz;void main(){vec4 c=projectionMatrix*vec4(0.,0.,-uDz,1.);gl_Position=vec4(position.xy,clamp(c.z/c.w,-.999,.999),1.);}`,
-    `uniform sampler2D tV;uniform vec2 uVt;void main(){vec2 q=gl_FragCoord.xy/uRes;vec4 c=texture2D(tV,q+uVt*vec2(.5,1.))+texture2D(tV,q+uVt*vec2(-1.,.5))+texture2D(tV,q+uVt*vec2(-.5,-1.))+texture2D(tV,q+uVt*vec2(1.,-.5));c*=.25;if(c.a<.003)discard;q-=.5;c.rgb*=1.-dot(q,q)*.42;gl_FragColor=c+vec4((fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.008*c.a);}`,
+    `uniform sampler2D tV;uniform vec2 uVt;void main(){vec2 q=gl_FragCoord.xy/uRes;vec4 c=texture2D(tV,q+uVt*vec2(.5,1.))+texture2D(tV,q+uVt*vec2(-1.,.5))+texture2D(tV,q+uVt*vec2(-.5,-1.))+texture2D(tV,q+uVt*vec2(1.,-.5));c*=.25;if(c.a<.003)discard;gl_FragColor=c+vec4((fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.004*c.a);}`,
     { transparent: true, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }, { ...TU, uDz: TU.uDz = { value: 300 }, uVt: TU.uVt = { value: new T3.Vector2(.01, .01) } }));
   volMesh.frustumCulled = false; volMesh.renderOrder = 65; scene.add(volMesh);
 }

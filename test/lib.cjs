@@ -16,3 +16,5 @@ exports.open = async (b, { w = 412, h = 870, d = 1, touch = true, save, extra = 
 exports.until = (p, f, arg, ms = 8000) => p.waitForFunction(f, arg, { timeout: ms, polling: 50 }).then(() => true, () => false);
 /* small test runner: ok(name, value) prints a line and remembers failures */
 exports.check = title => { let bad = 0; const ok = (n, v, more = '') => { if (!v) bad++; console.log(`${v ? 'ok  ' : 'FAIL'}  ${title}: ${n}${more !== '' ? '  ' + more : ''}`); return v; }; ok.end = () => { process.exitCode = bad ? 1 : process.exitCode; }; return ok; };
+/* runs the jobs n at a time and closes each page when its job is done: many open pages slow each other down */
+exports.some = async (jobs, n = 2) => { const out = [], left = jobs.map((f, i) => [f, i]); await Promise.all(Array.from({ length: n }, async () => { while (left.length) { const [f, i] = left.shift(), p = await f(); out[i] = p; await p.close(); } })); return out; };
