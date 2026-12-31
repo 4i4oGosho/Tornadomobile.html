@@ -116,7 +116,7 @@ function finish(kind) {
   const rep = Math.round(got * .32 + jobs * 25 + hunt.warned.size * 8 + hunt.saved * 25 + hunt.probeHits * 30 + hunt.rescued * 40 + hunt.helped * 20 + hunt.surveys * 4); save.rep += rep; const after = rankOf(save.rep); if (after >= RANKS.length - 1) award('rank5');
   const best = hunt.shots.slice().sort((a, b) => b.v - a.v); keepPhotos(best.slice(0, 4), hunt.card);
   result = { kind, ok, got, full: Math.round(hunt.earn), jobs, rep, record, before, after, best, card: hunt.card, hunt, hp: Math.max(0, Math.round(P.hp)) }; result.head = headline(result);
-  save.news = { h: result.head[0], s: result.head[1], d: save.day, k: hunt.card.kind, e: efN(), m: got, p: hunt.card.place, ok }; save.rest = 0; if (ok) save.day++; save.tut = true; store(); endPose(kind); endT = ok ? 1.0 : 2.4; hudMode(); snd.end(ok); camFirst = true; view = 'end'; orbit = 0; stageLook = 0;
+  save.news = { h: result.head[0], s: result.head[1], d: save.day, k: hunt.card.kind, e: efN(), m: got, p: hunt.card.place, ok }; save.rest = 0; evening = true; if (ok) save.day++; save.tut = true; store(); endPose(kind); endT = ok ? 1.0 : 2.4; hudMode(); snd.end(ok); camFirst = true; view = 'end'; orbit = 0; stageLook = 0;
 }
 /* leaving early is allowed once the storm is far enough away */
 const canLeave = () => !P.fly && !foot.fly && (dT() > 250 || tor.g < .25 || tor.ef < .3);

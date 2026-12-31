@@ -107,7 +107,7 @@ function freeFamily(t) {
 }
 function deedStep(dt) { if ((deedT -= dt) > 0) return; deedT = .12; deed = findDeed(); }
 function useDeed() {
-  if (paused || foot.busy || (mode !== 'walk' && !atHome())) return; deed = findDeed(); if (!deed) { if (mode === 'walk') snd.ui('tick'); return; } deed.go(); deedT = 0; if (mode === 'walk' || atHome()) { deed = findDeed(); hudUse(); }
+  if (paused || fading || foot.busy || (mode !== 'walk' && !atHome())) return; deed = findDeed(); if (!deed) { if (mode === 'walk') snd.ui('tick'); return; } deed.go(); deedT = 0; if (mode === 'walk' || atHome()) { deed = findDeed(); hudUse(); }
 }
 
 /* ---------- signals and marks ---------- */

@@ -53,7 +53,7 @@ function hudMode() {
   const d = mode === 'drive', w = mode === 'walk', a = mode === 'drone', v = mode === 'vf', h = atHome(), go = d || w || a, live = go || v, H = $('hud').classList, b = save.set.steer === 'buttons';
   show('hud', go || h); show('vf', v); show('over', live || h || mode === 'end'); $('over').classList.toggle('vf', v); H.toggle('fly', !!me.fly); for (const m of ['walk', 'drone', 'yard', 'home']) H.toggle(m, mode === m); H.toggle('hasanchor', d && !!(carC.anchor || carC.scan)); show('menu', mode === 'menu' && !sheetOpen); if (!live && !h) { $('tip').hidden = true; } if (v) { layoutVf(); hudLens(); setT('vxT', { drive: 'Drive', walk: 'Walk', drone: 'Fly' }[vfFrom]); }
   for (const id of ['radar', 'stat', 'frames', 'jobs', 'cam', 'rmap']) show(id, go); show('ring', d && !b); show('sL', d && b); show('sR', d && b); show('stick', !d); show('anchor', d && !!(carC.anchor || carC.scan)); setT('anchorT', carC.scan ? 'Scan' : 'Anchor'); show('probe', d || w); show('swap', false); show('brk', d); show('gas', d); show('duck', w); show('up', a); show('down', a); show('use', false); useK = ''; hudOut(true);
-  document.body.classList.toggle('lefty', save.set.lefty); if (go || h) hudNums(); if (d || w) hudProbes(); layoutNotes();
+  document.body.classList.toggle('lefty', save.set.lefty); if (go || h) hudNums(); if (d || w) hudProbes(); sitHud(); layoutNotes();
 }
 /* standing still, the speed makes room for the door */
 let stillT = 0, useK = '';

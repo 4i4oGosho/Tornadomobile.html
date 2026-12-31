@@ -70,7 +70,7 @@ function init() {
   if (save.pend > 0) { save.money += save.pend; save.stats.earned += save.pend; save.pend = 0; store(); }
   bindInput(); addEventListener('resize', () => { size(); camFirst = true; if (mode === 'vf') layoutVf(); layoutNotes(); });
   $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; bank(); if (inHunt() || atHome()) pauseOn(); setTimeout(() => { if (lost) fail('The graphics chip took a break. Reload the page. Your money is safe.'); }, 6000); });
-  $('gl').addEventListener('webglcontextrestored', () => { lost = false; $('loading').hidden = true; setTier(tier); cullDirty = true; });
+  $('gl').addEventListener('webglcontextrestored', () => { lost = false; $('loading').hidden = true; setTier(tier); cullDirty = true; if (room.id) snapWindows(); });
 }
 const why = e => /webgl/i.test(String(e && e.message)) || !ren ? 'This browser cannot draw the storm, because 3D graphics (WebGL 2) are switched off or missing. A current version of Chrome, Safari or Firefox will do.' : 'The game could not start. Please reload the page.';
 async function boot() {

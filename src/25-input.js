@@ -69,7 +69,7 @@ function bindInput() {
   /* keyboard */
   const GAME = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return; snd.init(); const k = e.code, on = (inHunt() || atHome()) && !paused && !covered(), wk = mode === 'walk' || mode === 'yard' || mode === 'home' || mode === 'drone';
+    if (e.ctrlKey || e.metaKey || e.altKey) return; snd.init(); const k = e.code, on = (inHunt() || (atHome() && !sheetOpen)) && !paused && !covered(), wk = mode === 'walk' || mode === 'yard' || mode === 'home' || mode === 'drone';
     if (k === 'Escape') { if (!$('big').hidden) $('big').hidden = true; else if (mode === 'vf' && !paused) vfOff(); else if (mode === 'home' && on && room.sit) standUp(); else if (on) pauseOn(); else if (sheetOpen && sheetName !== 'results' && sheetName !== 'dream') act(sheetName === 'pause' ? 'cont' : 'back'); return; }
     if (!on) { if (k === 'Enter' && !e.repeat && !(e.target.closest && e.target.closest('button,input'))) { e.preventDefault(); menuPress(); } return; } if (GAME.includes(k)) e.preventDefault(); if (mode === 'drive' || wk) I.key[k] = 1; if (e.repeat) { if (mode === 'vf') arrows(k); return; }
     if (atHome()) { if (k === 'KeyE' || k === 'Space' || k === 'Enter') { if (k === 'Enter' && e.target.closest && e.target.closest('button')) return; useDeed(); } else if (k === 'KeyP') pauseOn(); else if (k === 'KeyC' || k === 'KeyX') standUp(); return; }
@@ -92,7 +92,7 @@ function act(a, d = {}, el) {
   const back = () => { if (inHunt() || (atHome() && paused)) { if (sheetName === 'map') act('cont'); else openPause(); } else if (atHome()) { closeSheet(); deedT = 0; last = performance.now(); hudMode(); } else menu(); };
   if (a === 'back') back(); else if (a === 'menu') menu(); else if (a === 'forecast') { menu(); openForecast(); } else if (a === 'garage') { if (mode === 'end') menu(); gTab = gTab || 'up'; openGarage(); }
   else if (a === 'chase') { snd.ui('up'); play(cards[+d.i]); }
-  else if (a === 'tab') { if (sheetName === 'garage') { gTab = d.v; openGarage(); } else { aTab = d.v; openAlbum(); } $('sheet').scrollTop = 0; }
+  else if (a === 'tab') { if (sheetName === 'garage') { gTab = d.v; openGarage(); } else if (sheetName === 'pc') { pTab = d.v; openPc(); } else if (sheetName === 'map') { openMap(d.v); return; } else { aTab = d.v; openAlbum(); } $('sheet').scrollTop = 0; }
   else if (a === 'buy') { if (buyUp(d.v)) openGarage(); else snd.ui('down'); } else if (a === 'car') { if (buyCar(d.v)) openGarage(); } else if (a === 'paint') { save.paint = +d.v; store(); buildTruck(); openGarage(); }
   else if (a === 'gear') { if (buyGear(d.v)) openGarage(); else snd.ui('down'); } else if (a === 'map') openMap(d.v); else if (homeAct(a, d, el)) { /* everything about the house */ }
   else if (a === 'big') { if (album[+d.i]) bigPhoto(album[+d.i]); } else if (a === 'shot') { if (result && result.best[+d.i]) bigPhoto(result.best[+d.i]); }
@@ -116,7 +116,7 @@ let padOld = 0, padMoved = false, padUp = false;
 function gamepad() {
   let g = null; try { for (const p of navigator.getGamepads ? navigator.getGamepads() : []) if (p && p.connected && p.axes.length > 1) { g = p; break; } } catch (e) { return; } if (!g) return;
   const on = i => g.buttons[i] && g.buttons[i].pressed ? 1 : 0, val = i => g.buttons[i] ? g.buttons[i].value : 0, dz = v => abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; let now = 0; for (let i = 0; i < 16; i++) now |= on(i) << i; const X = g.axes[0], Y = g.axes[1]; if (Y < -.6) now |= 1 << 12; if (Y > .6) now |= 1 << 13; if (X < -.6) now |= 1 << 14; if (X > .6) now |= 1 << 15; const was = padOld, hit = i => (now >> i & 1) && !(was >> i & 1); padOld = now;
-  if (paused || mode === 'menu' || mode === 'end' || covered()) {
+  if (paused || mode === 'menu' || mode === 'end' || covered() || (atHome() && sheetOpen)) {
     if (!$('big').hidden) { if (hit(0) || hit(1)) $('big').hidden = true; } else if (hit(13) || hit(15)) menuMove(1); else if (hit(12) || hit(14)) menuMove(-1); else if (hit(0)) menuPress(); else if (hit(9) && sheetName === 'pause') act('cont'); else if (hit(1) && sheetOpen && sheetName !== 'dream') act(sheetName === 'pause' ? 'cont' : sheetName === 'results' ? 'menu' : 'back'); return;
   }
   if (mode === 'drive') { const x = dz(g.axes[0]) + on(15) - on(14); if (padId === null && !steerBtn.L && !steerBtn.R) I.st = curve(clamp(x, -1, 1)); if (!pedals.size) { I.gas = val(7) > .15 ? 1 : 0; I.brk = val(6) > .15 ? 1 : 0; } const l = dz(g.axes[2] || 0); if (l) { lockLook = false; look = clamp(look - l * .06, -3.1, 3.1); lookT = .4; } if (hit(0)) camOrHome(true); else if (hit(1)) getOut(); else if (hit(2)) useGear(); else if (hit(3)) useAnchor(); else if (hit(4)) nextGear(); else if (hit(5)) lookStorm(); else if (hit(8)) openMap(); else if (hit(9)) pauseOn(); }

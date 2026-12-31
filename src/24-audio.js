@@ -69,16 +69,16 @@ const snd = (() => {
     const near = tor.g > .3 ? Math.pow(clamp(1 - (d - tor.r) / 640, 0, 1), 2) * clamp(.3 + tor.ef * .2, 0, 1.25) * tor.g : 0; ramp(q.tg.gain, st * near * 1.5, .3); ramp(q.t2.gain, st * near * near * .55, .3); ramp(q.tf.frequency, 110 + near * 210, .4); const h = mode === 'vf' ? vy : S === foot ? foot.yaw : S.h; q.tp.set(-sin(wrapA(bearing(S) - h)) * .75);
     ramp(q.qg.gain, live && dr.out ? (S === dr ? .055 : .05 * clamp(1 - hyp(dr.x - S.x, dr.z - S.z) / 70, 0, 1)) : 0, .1); const hum = 176 + (dr.v || 0) * 3.2 + clamp(dr.vy || 0, -8, 8) * 5; ramp(q.q1.frequency, hum); ramp(q.q2.frequency, hum * 1.021); if (mode === 'yard' && Math.random() < .035) chirp();
     const r = mode === 'yard' || mode === 'home' ? 0 : U.uRain.value, stg = live ? (foot.shel ? .4 : 1) : .35; ramp(q.ng.gain, stg * r * .16, .3); ramp(q.n2.gain, stg * r * .11, .3);
-    ramp(wlp.frequency, vf ? 1050 : 18000, .1); ramp(world.gain, paused_ || document.hidden ? 0 : 1, .05); ramp(mus.gain, save.set.music && !paused_ ? (vf ? .5 : live ? 1.1 : mode === 'home' ? (tvOn() ? .12 : .8) : 1.7) : 0, .3); music(live, near, d);
+    ramp(wlp.frequency, vf ? 1050 : 18000, .1); ramp(world.gain, paused_ || document.hidden ? 0 : 1, .05); ramp(mus.gain, save.set.music && !paused_ ? (vf ? .5 : live ? 1.1 : mode === 'home' ? (room.party ? 2 : tvOn() ? .12 : .8) : 1.7) : 0, .3); music(live, near, d);
   }
   /* ---------- music: a slow guitar in the menus, a drone and a pulse near the storm ---------- */
   const CH = [[40, 47, 52, 55, 59, 64], [48, 52, 55, 60, 64, 67], [43, 50, 55, 59, 62, 67], [45, 52, 57, 60, 64, 69]], PAT = [0, 3, 2, 4, 1, 3, 5, 4], CHD = [[40, 47, 52, 55, 59], [40, 48, 52, 55, 60], [45, 52, 57, 60, 64], [43, 50, 55, 59, 62]];
   function music(live, near, d) {
     const q = L, close = live ? near : 0; tense += (close - tense) * .03; ramp(q.dg.gain, live ? .035 + tense * .17 : 0, .6); ramp(q.df.frequency, 150 + tense * 480, .5); const root = [55, 51.9, 55, 49][bar >> 1 & 3]; ramp(q.d1.frequency, live && tense > .15 ? root : 55, .8); ramp(q.d2.frequency, (live && tense > .15 ? root : 55) * 1.006, .8); ramp(q.d3.frequency, (live && tense > .5 ? 77.8 : 82.4), .8);
-    const T = now(); ramp(echoIn2().gain, save.set.music ? .5 : 0, .2); if (nextNote < T) nextNote = T + .15; const step = live ? lerp(.42, .235, clamp(tense * 1.3, 0, 1)) : .31;
+    const T = now(); ramp(echoIn2().gain, save.set.music ? .5 : 0, .2); if (nextNote < T) nextNote = T + .15; const step = live ? lerp(.42, .235, clamp(tense * 1.3, 0, 1)) : room.party ? .21 : .31;
     while (nextNote < T + .22) {
       const i = beat % 8, t = nextNote + (Math.random() - .5) * .012; if (live) { const c = CHD[bar & 3]; if ((i === 0 || (i === 4 && tense > .2) || (i % 2 === 0 && tense > .45)) && tense > .05) thump(t, .06 + tense * .30, i === 0 ? 62 : 52); if (Math.random() < .16 + (i === 0 ? .4 : 0) * (1 - tense)) pluck(c[(Math.random() * c.length) | 0], t, .10 + Math.random() * .05); }
-      else { const c = CH[bar & 3]; if (i === 0 || Math.random() < .72) pluck(c[PAT[i]], t, (i === 0 ? .20 : .125) * (.8 + Math.random() * .3)); if (i === 6 && Math.random() < .3) pluck([71, 74, 76, 67][bar & 3], t + step / 2, .09); }
+      else { const c = CH[bar & 3]; if (room.party && i % 2 === 0) thump(t, i % 4 ? .16 : .34, i % 4 ? 90 : 54); if (i === 0 || Math.random() < .72) pluck(c[PAT[i]], t, (i === 0 ? .20 : .125) * (.8 + Math.random() * .3)); if (i === 6 && Math.random() < .3) pluck([71, 74, 76, 67][bar & 3], t + step / 2, .09); }
       nextNote += step; if (++beat % 8 === 0) bar++;
     }
   }
@@ -110,6 +110,7 @@ const snd = (() => {
     buy() { burst({ type: 'bandpass', f: 900, q: 2, v: .3, a: .001, d: .06, to: uib }); burst({ type: 'bandpass', f: 1500, q: 2, v: .3, a: .001, d: .06, t: .09, to: uib }); for (const [f, t] of [[988, .2], [1319, .27]]) tone({ type: 'triangle', f, v: .14, d: .3, t, to: uib, echo: .15 }); },
     /* on foot. sf: 2 paved or wooden floor, 1 dirt, 0 field, -1 water */
     step(sf, v) { const k = clamp(.07 + v * .03, .06, .26); if (sf < 0) { burst({ type: 'bandpass', f: 900, f2: 380, q: .8, v: k * 1.4, a: .012, d: .17 }); return; } burst({ type: 'bandpass', f: sf === 2 ? 1500 : sf === 1 ? 760 : 2100, f2: sf === 2 ? 600 : 330, q: .9, v: k * (sf === 0 ? .8 : 1), a: .002, d: sf === 0 ? .11 : .06, rate: .9 + Math.random() * .2 }); tone({ f: 112, f2: 56, v: k * .8, a: .002, d: .07 }); },
+    crackle() { burst({ type: 'bandpass', f: 900 + Math.random() * 2600, q: 3, v: .05 + Math.random() * .12, a: .001, d: .02 + Math.random() * .03 }); },
     door() { burst({ type: 'bandpass', f: 1500, q: 2.5, v: .26, a: .001, d: .04 }); burst({ buf: brown, f: 420, f2: 90, v: .8, a: .004, d: .2, t: .13 }); burst({ type: 'bandpass', f: 820, q: 1.2, v: .28, a: .001, d: .06, t: .13 }); },
     cellar() { tone({ type: 'sawtooth', f: 92, f2: 148, v: .035, a: .08, d: .5, vib: 9, lp: 900 }); burst({ buf: brown, f: 300, f2: 60, v: 1, a: .004, d: .34, t: .52, echo: .25 }); burst({ type: 'bandpass', f: 640, q: 1.4, v: .3, a: .001, d: .09, t: .52 }); },
     rattle() { for (let i = 0; i < 4; i++) burst({ type: 'bandpass', f: 500 + Math.random() * 500, q: 3, v: .28, a: .002, d: .06, t: i * .07 + Math.random() * .03 }); },
