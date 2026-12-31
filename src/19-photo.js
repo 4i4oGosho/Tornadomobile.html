@@ -86,7 +86,7 @@ function develop(s, { v, tags, L = [] }, c, by, sc) {
 }
 function shoot() {
   if (mode !== 'vf' || paused || !hunt || hunt.film <= 0) return; hunt.film--; snd.shutter(); buzz(18); draw();
-  const s = evalFrame(), c = crop(), sc = s.vis ? null : scenic(s, c), q = sc ? priceSight(sc) : price(s), v = q.v; toastHold = c.up ? c.h < Math.min(W * .38, 190) * 1.5 + 300 : c.w < 2 * Math.min(W * .3, 230) + 260;
+  const s = evalFrame(), c = crop(), sc = s.vis ? null : scenic(s, c), q = sc ? priceSight(sc) : price(s), v = q.v; toastHold = c.up ? c.h < Math.min(W * .38, 190) * 1.5 + 300 : c.w < 2 * Math.min(W * .3, 230) + 260; if (toastHold) for (const e of [...$('toasts').children]) { toastQ.push([e.textContent, e.classList[1]]); e.remove(); }
   if (develop(s, q, c, vfFrom, sc)) { if (sc) soldSight(sc); if (s.cow && sc) award('cow'); if (s.repeat) doris('repeat'); } else { hunt.misses = (hunt.misses || 0) + 1; }
   showPrint(shotCv, v, v ? q.tags : [wx.on && tor.g < .22 ? 'No funnel yet. Patience.' : wx.on ? pick(MISS) : pick(MISSC)]); hudNums(); blink(); if (v > 0) snd.cash(); kick = 1;
   tut.shot(v > 0 && !sc); if (hunt.film === 3) doris('film3'); if (hunt.film <= 0) { doris('out', 2); clearTimeout(prT); prT = setTimeout(vfOff, 1100); }

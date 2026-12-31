@@ -8,3 +8,9 @@ node_modules/
 .env*
 *.pem
 *.key
+# приложението за Android и ключът, с който се подписва
+/android/out/
+*.apk
+*.p12
+*.jks
+*.keystore

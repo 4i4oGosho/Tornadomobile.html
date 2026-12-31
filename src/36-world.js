@@ -5,7 +5,7 @@ MOODS.late = { name: 'Late sun', sun: [0, 1, 0], sunC: [2.6, 1.62, .84], ambU: [
 const SKYK = [[0, 'night'], [4.6, 'night'], [6.3, 'morning'], [9.4, 'day'], [15.2, 'day'], [17.6, 'late'], [19.7, 'evening'], [21.3, 'night'], [24, 'night']];
 const MIXC = { sunC: 'uSunC', ambU: 'uAmbU', ambD: 'uAmbD', hzC: 'uHzC', hzW: 'uHzW', zen: 'uZen', cloA: 'uCloA', cloB: 'uCloB', core: 'uCoreC' };
 /* on: a storm is out there. gloom: how much of the sky it owns, 0 to 1 */
-const wx = { on: false, gloom: 0, card: null, far: 0 };
+const wx = { on: false, gloom: 0, card: null, far: 0, sun: 0 };
 let dusk = 0, lampsK = 0, dayShots = {};                            // darkness 0..1, head lamps 0..1, subjects sold today
 const OPEN = 5.4, CLOSE = 20.6;                                        // sunrise and sunset
 const fmtClock = h => { h = ((h % 24) + 24) % 24; const a = Math.floor(h), m = String(Math.floor((h - a) * 60)).padStart(2, '0'); return metric() ? `${a}:${m}` : `${a % 12 || 12}:${m} ${a < 12 ? 'AM' : 'PM'}`; };
@@ -16,7 +16,10 @@ function applySky() {
   const mix = (a, b, s, n) => lerp(lerp(a, b, k), lerp(s, n, nt), g), low = smooth(0, .45, Math.min(abs(h - OPEN), abs(h - CLOSE)));   // sun and moon change places while both are dark
   for (const q in MIXC) { const f = q === 'sunC' ? low : 1; U[MIXC[q]].value.set(mix(A[q][0], B[q][0], S[q][0], Nn[q][0]) * f, mix(A[q][1], B[q][1], S[q][1], Nn[q][1]) * f, mix(A[q][2], B[q][2], S[q][2], Nn[q][2]) * f); }
   U.uFair.value = 1 - g; U.uExp.value = mix(A.exp, B.exp, S.exp, Nn.exp); const n = U.uNight.value = mix(A.night, B.night, S.night, Nn.night); lampsK = mix(A.lamps, B.lamps, S.lamps, Nn.lamps); dusk = clamp(Math.max(n, lampsK), 0, 1); moodKey = nt > .55 ? 'night' : g > .5 ? wx.card.mood : 'day';
-  const d = U.uSunD.value; if (day) { const a = (h - OPEN) / (CLOSE - OPEN) * Math.PI, y = Math.max(.05, sin(a) * .82); d.set(-cos(a) * .9, lerp(y, Math.min(y, .34), g), .5); } else d.set(.45, .42, .79); d.normalize(); const l = hyp(d.x, d.z) || 1; U.uSunH.value.set(d.x / l, d.z / l);
+  const d = U.uSunD.value; if (day) { const a = (h - OPEN) / (CLOSE - OPEN) * Math.PI, y = Math.max(.05, sin(a) * .82); d.set(-cos(a) * .9, lerp(y, Math.min(y, .34), g), .5); } else d.set(.45, .42, .79);
+  /* a storm is lit from the side: with the sun behind it the funnel would drown in the glare. The sun moves while the clouds close */
+  if (day && g > 0) { const a = Math.atan2(d.x, d.z), n = hyp(d.x, d.z), t = a + wrapA(wx.sun - a) * g; d.x = sin(t) * n; d.z = cos(t) * n; }
+  d.normalize(); const l = hyp(d.x, d.z) || 1; U.uSunH.value.set(d.x / l, d.z / l);
   objMat.uniforms.uEm.value[1] = lerp(.2, EM[1], clamp(lampsK * 1.4, 0, 1));
 }
 
@@ -39,7 +42,7 @@ function clockStep(dt) {
 function stormComes(card, first) {
   const o = hunt; if (first) card = { ...card, kind: 'cone', ef: 2.4, hail: false, night: false, wrapped: false, mood: 'golden', bow: false, seed: 5 }; hunt = newHunt(card); if (o) for (const k of ['km', 'walked', 'chats', 't']) hunt[k] = o[k];
   if (Number.isInteger(card.i)) save.done = Math.max(save.done, card.i); if (card.kind === 'spout' && me.x + warpU(me.z) > 450) card = { ...card, kind: 'rope' }; hunt.card = card; clearProbes(); if (dr.out) { hunt.drones = Math.max(0, hunt.drones - 1); rockets.length = balloons.length = tripods.length = masts.length = 0; } else clearGear();
-  Object.assign(wx, { on: true, card, far: 0 }); newStorm(card, first); makeEcho(); people(card, first); nextL = 7; hudNums(); if (mode === 'drive' || mode === 'walk') hudProbes(); snd.sirens(dT()); layoutNotes(); if (atHome()) { say(pick(['The siren in town is singing. It only knows one song.', 'That is the storm siren. Your camera is by the door.', 'The windows are humming. Something is coming.']), 3, 'SIREN'); snapT = 1; }
+  Object.assign(wx, { on: true, card, far: 0 }); newStorm(card, first); { const b = bearing(), s = U.uSunH.value, a = Math.atan2(s.x, s.y); wx.sun = b + (wrapA(a - b) < 0 ? -1.2 : 1.2); } makeEcho(); people(card, first); nextL = 7; hudNums(); if (mode === 'drive' || mode === 'walk') hudProbes(); snd.sirens(dT()); layoutNotes(); if (atHome()) { say(pick(['The siren in town is singing. It only knows one song.', 'That is the storm siren. Your camera is by the door.', 'The windows are humming. Something is coming.']), 3, 'SIREN'); snapT = 1; }
   if (!first) { toast(`Storm forming, ${fmtDist(Math.round(dT() / 50) * 50)} ${compass(tor.x - me.x, tor.z - me.z)}`); doris(card.night ? 'startN' : card.wrapped ? 'startW' : 'start', 2); }
 }
 /* the tornado waits far outside the map */

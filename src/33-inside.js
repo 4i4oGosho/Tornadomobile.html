@@ -159,6 +159,7 @@ const DEEDS_IN = {
 };
 DEEDS_IN.bed2 = DEEDS_IN.bed; DEEDS_IN.sofa2 = DEEDS_IN.sofa; DEEDS_IN.chair = DEEDS_IN.desk;
 for (const k of ['tv', 'tv2', 'tvS', 'stand']) DEEDS_IN[k] = [() => tv.on ? 'TV off' : 'TV on', () => tv.toggle()];
+const EYEH = { desk: 1.3 };
 /* the thing under the dot in the middle of the screen wins; without one, the furniture right in front of the player */
 function roomDeed() {
   if (sheetOpen || fading) return null; if (room.sit) return { label: tv.label(), go: () => tv.use() }; let best = null, bs = 9; const m = room, cp = cos(m.tilt), gx = sin(m.yaw) * cp, gy = sin(m.tilt), gz = cos(m.yaw) * cp, sees = (x, z) => abs(wrapA(Math.atan2(x - m.x, z - m.z) - m.yaw)), take = (s, label, go, k) => { if (s < bs) { bs = s; best = { label: typeof label === 'function' ? label() : label, go: k ? () => { did(k); go(); } : go }; } };
@@ -166,6 +167,8 @@ function roomDeed() {
   if (m.held && ITEMS[m.held.k].act) { const A = ITEMS[m.held.k].act; take(.26, A, useHeld); }
   const offer = (g, a, label, go, k) => { if (g <= .85 && a <= 1.0) take(.42 + g * .5 + a * .4, label, go, k); }, d = m.plan.door, [dx, , dz] = onWall(d[0], d[1], 0, .1), out = m.plan.bath ? () => stepTo(m.main) : m.pizza < 0 ? () => { m.pizza = 0; m.slices = 8; snd.door(); did('pizzaman'); say('“Eight slices, and a photo of the tornado for my mom, please.” It is on the table.', 3, 'PIZZA'); } : goOut;
   if (hyp(dx - m.x, dz - m.z) < 1.5 && sees(dx, dz) < .5) take(.24, m.plan.bath ? 'Back to the room' : m.pizza < 0 ? 'Get the pizza' : 'Go outside', out); offer(hyp(dx - m.x, dz - m.z) - .3, sees(dx, dz), m.plan.bath ? 'Back to the room' : m.pizza < 0 ? 'Get the pizza' : 'Go outside', out);
+  /* furniture that the eyes rest on: a ray through its box */
+  for (const q of m.items) { const D = DEEDS_IN[q.k]; if (!D) continue; const y1 = q.y + Math.max(q.h, EYEH[q.k] || 0), T = [[m.x, gx, q.x - q.hx, q.x + q.hx], [m.y, gy, q.y, y1], [m.z, gz, q.z - q.hz, q.z + q.hz]]; let a = 0, b = 2.3; for (const [o, d, l, h] of T) { const u = (l - o) / (d || 1e-6), v = (h - o) / (d || 1e-6); a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); } if (a < b) take(.21 + a * .05, D[0], () => D[1](q), q.k); }
   for (const q of m.items) { const D = DEEDS_IN[q.k]; if (!D) continue; const px = clamp(m.x, q.x - q.hx, q.x + q.hx), pz = clamp(m.z, q.z - q.hz, q.z + q.hz); offer(hyp(px - m.x, pz - m.z), Math.min(sees(q.x, q.z), sees(px, pz)), D[0], () => D[1](q), q.k); }
   if (dog.pet <= 0 && !dog.job) { const g = hyp(dog.x - m.x, dog.z - m.z), a = Math.acos(clamp(((dog.x - m.x) * gx + (.45 - m.y) * gy + (dog.z - m.z) * gz) / hyp(dog.x - m.x, .45 - m.y, dog.z - m.z), -1, 1)); if (g < 1.6 && a < .40) take(a + .06, 'Pet Doppler', petDog, 'dog'); else offer(g - .5, sees(dog.x, dog.z) + .3, 'Pet Doppler', petDog, 'dog'); }
   for (const [s, a] of m.plan.frames) { const [x, , z] = onWall(s, a, 0); offer(hyp(x - m.x, z - m.z) + .1, sees(x, z) + .1, 'Photos', () => { aTab = 'photos'; openAlbum(); }, 'photos'); } return best;

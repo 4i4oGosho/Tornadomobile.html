@@ -1,4 +1,4 @@
-// gamepad, in the hunt and in the menus
+// gamepad, on the road, at home and in the menus
 const L = require('./lib.cjs'), ok = L.check('gamepad');
 (async () => {
   const b = await L.launch(), p = await L.open(b, { w: 720, h: 450, touch: false, page: 'test/dev.html', save: { v: 2, money: 500, day: 6, rep: 3000, tut: true, cars: ['pickup', 'anvil'], car: 'anvil', up: { probe: 1, tele: 1 }, stats: { hunts: 5 }, set: { quality: '0' } }, init: () => { window.pad = null; navigator.getGamepads = () => [window.pad]; } });
@@ -10,9 +10,9 @@ const L = require('./lib.cjs'), ok = L.check('gamepad');
   const calm = () => ev(() => { storm.P.hp = 100; storm.P.vx = storm.P.vz = 0; storm.tor.x = storm.P.x + 420; storm.tor.z = storm.P.z; storm.tor.life = 1e6; }); await calm(); await pad([.9, 0, 0, 0], { 7: 1 }); ok('trigger and stick', await till(() => storm.P.v > 2 && storm.I.st > .5)); await pad(); ok('released', await till(() => storm.I.st === 0 && !storm.I.gas));
   await calm(); ok('A opens the camera', await hit(0, () => storm.mode === 'vf')); a = await st(); ok('A takes a photo', await hit(0, n => storm.hunt.film === n - 1, a.film)); ok('B lowers the camera', await hit(1, () => storm.mode === 'drive'));
   ok('Start pauses', await hit(9, () => dev('paused'))); ok('Start goes on', await hit(9, () => !dev('paused')));
-  /* out of film: home and on to the next hunt without a mouse */
-  await ev(() => { storm.film = 0; storm.hunt.earn = 90; storm.tor.x = storm.P.x + 600; }); await wait(1300); ok('out of film: the first press only asks', await hit(0, () => storm.mode === 'drive' && /Press again to head home/.test(document.getElementById('toasts').textContent))); ok('the second goes home', await hit(0, () => storm.mode === 'end')); ok('results', await sheetIs('results')); await wait(650);
-  ok('A goes to the forecast', await hit(0, () => dev('sheetName') === 'forecast')); await wait(500); ok('the cross chooses a card', await hit(13, () => document.activeElement.matches('.card[data-i="0"]')) && await hit(13, () => document.activeElement.matches('.card[data-i="1"]')) && await hit(12, () => document.activeElement.matches('.card[data-i="0"]'))); ok('B goes back', await hit(1, () => !dev('sheetOpen') && storm.mode === 'menu'));
-  await wait(400); await hit(0, () => dev('sheetName') === 'forecast'); await wait(500); ok('A starts the storm', await hit(0, () => storm.mode === 'drive'));
+  /* menus and the house without a mouse */
+  await ev(() => { storm.over(); storm.menu(); }); await wait(700); ok('A on the main button leads home', await hit(0, () => storm.mode === 'home' && !dev('fading'))); await wait(300);
+  await ev(() => { storm.room.loose = []; Object.assign(storm.room, { x: 0, z: 0, yaw: 0 }); }); const z0 = await ev(() => storm.room.z); await pad([0, -1, 0, 0]); ok('the stick walks', await till(z => Math.abs(storm.room.z - z) > .3, z0)); await pad(); const w0 = await ev(() => storm.room.yaw); await pad([0, 0, .9, 0]); ok('the other one looks', await till(y => Math.abs(storm.room.yaw - y) > .2, w0)); await pad();
+  await ev(() => dev("hold('apple')")); await wait(200); ok('B throws the apple', await hit(1, () => !storm.room.held && storm.room.loose.length === 1)); ok('Start pauses at home', await hit(9, () => dev('sheetName') === 'pause' && dev('sheetOpen'))); await wait(650); ok('the cross moves through the buttons', await hit(13, () => document.activeElement.matches('#sheet button')) && await ev(() => { window.was = document.activeElement; return true; }) && await hit(13, () => document.activeElement !== window.was && document.activeElement.matches('#sheet button'))); ok('B goes back', await hit(1, () => !dev('sheetOpen') && storm.mode === 'home'));
   ok('no errors, no requests', !p.errors.length && !p.requests.length, p.errors.slice(0, 2).join(' | ')); ok.end(); await b.close();
 })().catch(e => { console.log('FAIL  gamepad:', e.message.slice(0, 500)); process.exit(1); });

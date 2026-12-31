@@ -27,14 +27,15 @@ function layoutNotes() {
   const d = Math.min(H, ...low.filter(r => r.right > a && r.left < b).map(r => r.top)) - 8, px = v => v.toFixed(1) + 'px', f = foot && Math.min(480, foot[1] - foot[0]);
   Object.assign(o.style, { left: px(a), top: px(c), width: px(b - a), height: px(Math.max(0, d - c)) }); o.classList.toggle('top', wide && drive && !foot); o.classList.toggle('foot', !!foot);
   Object.assign(y.style, foot ? { left: px((foot[0] + foot[1] - f) / 2), width: px(f) } : { left: '', width: '' });
-  o.classList.remove('tight', 'small', 'solo'); const up = talk && !foot ? y.offsetHeight + 8 : 0, T = $('toasts'), full = () => n.offsetHeight + up > d - c; o.style.setProperty('--up', px(up)); if (!full() && b - a > 190) return;
+  o.classList.remove('tight', 'small', 'solo'); const up = talk && !foot ? y.offsetHeight + 8 : 0, T = $('toasts'), fy = foot && talk ? (rects(['say'])[0] || { top: d + 8 }).top - 8 : d, full = () => n.offsetHeight + up > Math.min(d, fy) - c; o.style.setProperty('--up', px(up)); if (!full() && b - a > 190) return;
   /* no room for everything: first the hint waits, then the older awards go */
   if (up || T.firstChild) { o.classList.add('tight'); while (full() && T.children.length > 1) T.firstChild.remove(); if (up && full()) o.classList.add('solo'); if (up && full()) o.classList.add('small'); } else o.classList.add('small');
 }
 
 /* ---------- driving display ---------- */
 const atHome = () => mode === 'home';
-function hudNums() { setT('cash', cash(save.money)); if (hunt) setT('film', frames(hunt.film)); }
+const purse = n => n < 1e6 ? cash(n) : `$${(Math.floor(n / 1e4) / 100).toFixed(2)}M`;
+function hudNums() { setT('cash', purse(save.money)); if (hunt) setT('film', frames(hunt.film)); }
 /* the gear button shows what is in hand; the button next to it goes through the bag */
 function hudProbes() {
   if (!hunt) return; const L = bagNow(), s = inHand(), g = L.find(q => q.k === hunt[s]) || L[0], b = $('probe'); show('swap', L.length > 1 && (mode === 'drive' || mode === 'walk')); if (!g) { b.hidden = true; return; } hunt[s] = g.k;
