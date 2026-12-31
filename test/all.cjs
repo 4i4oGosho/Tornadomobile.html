@@ -1,7 +1,7 @@
 // builds the game and runs every test, a few at a time: node test/all.cjs
 const { spawn, execFileSync } = require('child_process'), path = require('path'), root = path.join(__dirname, '..');
 for (const a of [[], ['--dev']]) process.stdout.write(execFileSync('node', [path.join(root, 'build.mjs'), ...a]));
-const list = ['touch', 'contracts', 'keys', 'gamepad', 'monkey', 'trouble', 'flow', 'closing', 'hosted', 'saves', 'layout'], t0 = Date.now(); let bad = 0, n = 0, open = 0;
+const list = ['layout', 'home', 'monkey', 'foot', 'contracts', 'flow', 'keys', 'gamepad', 'touch', 'trouble', 'closing', 'saves', 'gear', 'hosted'], t0 = Date.now(); let bad = 0, n = 0, open = 0;
 const next = () => {
   const k = list.shift(); if (!k) { if (!open) { console.log(`${n} checks, ${bad ? bad + ' FAILED' : 'all fine'}, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(bad ? 1 : 0); } return; }
   open++; const p = spawn('node', [path.join(__dirname, k + '.cjs')]); let out = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; }); const stop = setTimeout(() => p.kill(), 110000);

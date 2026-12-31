@@ -64,7 +64,9 @@ function bindInput() {
   /* menus */
   $('go').addEventListener('click', () => { snd.init(); snd.ui('up'); if (!save.tut && save.stats.hunts === 0) play(); else openForecast(); });
   $('bhom').addEventListener('click', () => { snd.init(); snd.ui('up'); goYard(); }); $('bgar').addEventListener('click', () => { snd.ui('tick'); openGarage(); }); $('balb').addEventListener('click', () => { snd.ui('tick'); openAlbum(); }); $('bset').addEventListener('click', () => { snd.ui('tick'); openSettings(); });
-  $('sheet').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act(b.dataset.a, b.dataset, b); }); $('big').addEventListener('click', e => { if (!e.target.closest('img')) $('big').hidden = true; });
+  /* a button of the game opens a sheet on touch, and the click of that same finger then lands on the sheet: it does not count */
+  let onSheet = false; addEventListener('pointerdown', e => { onSheet = !!(e.target.closest && e.target.closest('#sheet')); }, { capture: true, passive: true });
+  $('sheet').addEventListener('click', e => { if (e.detail && !onSheet) return; const b = e.target.closest('[data-a]'); if (b && !b.disabled) act(b.dataset.a, b.dataset, b); }); $('big').addEventListener('click', e => { if (!e.target.closest('img')) $('big').hidden = true; });
 
   /* keyboard */
   const GAME = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
