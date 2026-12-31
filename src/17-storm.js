@@ -4,9 +4,9 @@ const LAND = new V3(), SPRAY = new V3(.42, .50, .52); let wetNow = .3, rainNow =
 
 /* put a new tornado into the world, still inside its cloud */
 function newStorm(card, first) {
-  const r = rngOf(card.seed + 77), a = (r() - .5) * .8, d = first ? 560 : 640 + r() * 170; let x = P.x + sin(a) * d, z = P.z + cos(a) * d;
-  if (card.kind === 'spout') [x, z] = unwarp(-100 - r() * 30, P.z + d * (r() < .8 ? 1 : -1));
-  Object.assign(tor, { x, z, h: r() * TAU, ef: 0, max: card.ef, t: 0, born: first ? 9 : 11 + r() * 7, life: (first ? 200 : 165) + r() * 45, g: 0, r: 7, rope: 0, kind: card.kind, vx: 0, vz: 0, wall: 0, said: {}, eaten: 0 });
+  const r = rngOf(card.seed + 77), a = (r() - .5) * .8, d = first ? 560 : 640 + r() * 170, hd = me === foot ? foot.yaw : me.h; let x = me.x + sin(hd + a) * d, z = me.z + cos(hd + a) * d;
+  if (card.kind === 'spout') [x, z] = unwarp(-100 - r() * 30, me.z + d * (r() < .8 ? 1 : -1));   /* it forms where the player is looking */
+  Object.assign(tor, { x, z, h: r() * TAU, ef: 0, max: card.ef, t: 0, born: 24 + r() * 8, life: (first ? 200 : 165) + r() * 45, g: 0, r: 7, rope: 0, kind: card.kind, vx: 0, vz: 0, wall: 0, said: {}, eaten: 0 });
   /* heavy rain falls on the side away from the sun; wrapped storms hide the tornado in it */
   const s = U.uSunH.value, sa = Math.atan2(-s.x, -s.y) + (r() - .5) * .9; tor.core = { a: sa, d: card.wrapped ? 120 : 330 + r() * 60, r: card.wrapped ? 175 : 220, w: card.wrapped ? .62 : 1 };
 }
@@ -39,8 +39,6 @@ function stormStep(dt) {
   shapeStorm(dt); if (k > 9.2 && k < L + 8 && tor.ef > .5) wreck();
   if (k > 6 && k < L + 8 && R() < dt * (2 + tor.ef * 2.4)) { const a = R() * TAU; toss('bit', tor.x + cos(a) * tor.r, tor.z + sin(a) * tor.r, .3 + R() * .5, region === REGIONS.coast ? '#8d8a70' : region === REGIONS.desert ? '#8a5a40' : '#6f6248', true); }
   weather(dt, card);
-  /* whoever still drives goes home when the show is over. On foot, or with people waiting under a cellar door, there is time */
-  if (k > L + 15) { hunt.over += dt; const wait = me !== P || rescues() > 0; if (wait && !hunt.told) { hunt.told = true; toast(rescues() ? 'Storm over. A family is still in the cellar' : 'Storm over. Get in when you are done'); hudNums(); } if (hunt.over > (wait ? 240 : hunt.told ? 1.5 : 4) && !me.fly && mode !== 'drone') finish('ok'); }
 }
 function weather(dt, card) {
   const c = tor.core, a = c.a + sin(time * .05) * .12, cx = tor.x + sin(a) * c.d, cz = tor.z + cos(a) * c.d, S = seer(), q = hyp(S.x - cx, S.z - cz) / c.r, life = clamp(tor.t / 10, .4, 1) * (1 - smooth(tor.life + 8, tor.life + 18, tor.t - tor.born) * .7), dry = region.wet < .2 ? .6 : 1;
@@ -49,7 +47,7 @@ function weather(dt, card) {
   /* hail falls between the rain and the tornado */
   let h = 0; if (card.hail) { const hx = tor.x + sin(a + .75) * 230, hz = tor.z + cos(a + .75) * 230, e = hyp(me.x - hx, me.z - hz); h = (1 - smooth(70, 135, e)) * life * (tor.t > tor.born ? 1 : 0); hunt.hx = hx; hunt.hz = hz; }
   hailNow = damp(hailNow, h, 2, dt); U.uHail.value = hailNow > .02 ? hailNow : 0;
-  if (hailNow > .3 && !me.fly && !foot.shel && R() < dt * 5 * hailNow) { if (me === P) { hurt(.55 + R() * .5, 'hail'); snd.tick(); } else { harm((1.1 + R()) * (save.gear.helmet ? .25 : 1), 'hail'); hurt(.5, 'hail'); if (save.gear.helmet) snd.tick(); } doris(me === P ? 'hail' : 'hailfoot'); }
+  if (hailNow > .3 && mode !== 'home' && !me.fly && !foot.shel && R() < dt * 5 * hailNow) { if (me === P) { hurt(.55 + R() * .5, 'hail'); snd.tick(); } else { harm((1.1 + R()) * (save.gear.helmet ? .25 : 1), 'hail'); hurt(.5, 'hail'); if (save.gear.helmet) snd.tick(); } doris(me === P ? 'hail' : 'hailfoot'); }
   hailStones(dt);
   /* a rainbow may show up late in the storm, opposite the sun */
   U.uBow.value = damp(U.uBow.value, card.bow && tor.t - tor.born > tor.life * .5 ? 1 : 0, .12, dt);
@@ -77,7 +75,7 @@ function smash(o, by) {
     burst(o, t.big ? 18 : t.line ? 2 : 4);
     if (t.big) {
       addRubble(o); if (ruins.length < 24) ruins.push({ x: o.x, z: o.z, r: Math.max(...(t.box || [t.r])) * o.s, ef: tor.ef }); snd.hit(260, 1.3, clamp(220 / d, .1, 1.6)); if (d < 420) shake = Math.max(shake, .5); for (let i = 0; i < 7; i++) puff('dust', o.x + (R() - .5) * 8, o.y + 1 + R() * 4, o.z + (R() - .5) * 8, (R() - .5) * 9, 1 + R() * 3, (R() - .5) * 9, null, 3);
-      if (o.farm) { if (hunt && hunt.warned.has(o.id)) { const b = Math.round(90 * hunt.card.pay / 5) * 5; hunt.saved++; hunt.earn += b; hudNums(); toast(`Family safe in the cellar +${cash(b)}`, 'good'); award('saved'); doris('saved', 2); trap(o); } else { if (hunt) hunt.lost++; doris('house'); } }
+      if (o.farm) { if (hunt && hunt.warned.has(o.id)) { const b = Math.round(90 * hunt.card.pay / 5) * 5; hunt.saved++; pay(b); toast(`Family safe in the cellar +${cash(b)}`, 'good'); award('saved'); doris('saved', 2); trap(o); } else { if (hunt) hunt.lost++; doris('house'); } }
     }
   } else if (by === 2) { const c = t.deb || ['#77695a']; for (let i = 0; i < (t.line ? 5 : 8); i++) puff('dirt', o.x, o.y + .4 + R() * Math.min(t.h, 3), o.z, P.vx * .5 + (R() - .5) * 6, 1 + R() * 5, P.vz * .5 + (R() - .5) * 6, colV(c[i % c.length]), 1.8); }
   else burst(o, 6);
@@ -85,7 +83,7 @@ function smash(o, by) {
 const colCache = {}, colV = c => colCache[c] || (colCache[c] = linV(c));
 function wreck() {
   for (const list of around(tor.x, tor.z)) for (const o of list) {
-    if (gone.has(o.id)) continue; const t = TYPES[o.k]; if (t.hard || t.keep) continue; const dx = o.x - tor.x, dz = o.z - tor.z, m = tor.r * (t.big ? 1.02 : 1.3) + (t.box ? 4 : t.r) * .8;
+    if (gone.has(o.id)) continue; const t = TYPES[o.k]; if (t.hard || t.keep || o.mine) continue; const dx = o.x - tor.x, dz = o.z - tor.z, m = tor.r * (t.big ? 1.02 : 1.3) + (t.box ? 4 : t.r) * .8;
     if (dx * dx + dz * dz < m * m && tor.ef >= (NEED[o.k] || (t.big ? 1.1 : .45))) smash(o, 1);
   }
 }

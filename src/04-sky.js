@@ -29,7 +29,10 @@ void main(){vec3 v=normalize(d);vec2 vh=normalize(v.xz+vec2(1e-4,0.));float s=do
  c=mix(hz,c,exp(-t*t/(5200.*5200.)));
  /* the bright gap under the storm, on the side of the sun */
  float g=.030+.135*pow(s*.5+.5,3.),e=smoothstep(g-.03,g+.045,v.y+(k.x-.62)*.12);
- vec3 clear=mix(hz,uZen,smoothstep(0.,.26,v.y));
+ vec3 clear=mix(hz,uZen,smoothstep(0.,mix(.26,.42,uFair),v.y));
+ /* fair weather: only the thick parts stay, as separate white clouds, and stars at night */
+ if(uFair>0.){e*=mix(1.,smoothstep(.55,.66,k.x+.03*(texture2D(tN,p*.009).r-.5)),uFair);c=mix(c,mix(uCloB,uCloA,smoothstep(.62,.86,k.x)*.75)+uSunC*.10*sq(max(s*.5+.5,0.)),uFair*.85);
+  if(uNight>.4){vec3 a=abs(v);vec2 q=(a.y>.55?v.xz/a.y:vec2(atan(v.x,v.z)*1.27,v.y*1.4))*58.,i=floor(q),j=q-i-.5;vec4 h=texture2D(tN,(i+.5)*.0137);float w=fract(h.r*91.7+h.g*37.3);clear+=vec3(.8,.9,1.1)*step(.80,w)*smoothstep(.13,.0,length(j-(h.ba-.5)*.6))*(w-.72)*2.2*smoothstep(.02,.22,v.y)*(uNight-.4)*uFair*(.8+.2*sin(uT*(2.+w*5.)+w*60.));}}
  float sd=max(dot(v,uSunD),0.);
  clear+=uSunC*(pow(sd,900.)*5.+pow(sd,60.)*.28);
  c+=uSunC*.55*e*(1.-e)*4.*pow(max(s,0.),3.)*smoothstep(0.,.05,v.y);

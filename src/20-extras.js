@@ -2,7 +2,7 @@
 /* ---------- probes: drop one in the path and let the tornado find it ---------- */
 const probes = []; let probeG = null;
 function dropProbe() {
-  if ((mode !== 'drive' && mode !== 'walk') || me.fly || foot.shel || !hunt || paused) return; if (hunt.probes <= 0) { toast('No probes left'); return; } if (tor.t < tor.born - 4) { toast('Wait for the funnel'); return; }
+  if ((mode !== 'drive' && mode !== 'walk') || me.fly || foot.shel || !hunt || paused) return; if (hunt.probes <= 0) { toast('No probes left'); return; } if (!wx.on) { toast('No storm to drop it for'); return; } if (tor.t < tor.born - 4) { toast('Wait for the funnel'); return; }
   hunt.probes--; hunt.dropped++; if (!probeG) probeG = probeGeo();
   let p = probes.find(q => !q.on); if (!p) { const m = new T3.Mesh(probeG, objMaterial({ uEm: { value: EM.slice() } })); m.renderOrder = 6; m.layers.enable(1); scene.add(m); p = { m }; probes.push(p); }
   const q = me === P ? -carC.len - .9 : 1.1, x = me.x + sin(me.h) * q, z = me.z + cos(me.h) * q; Object.assign(p, { on: true, x, z, y: groundAt(x, z), st: 0, t: 0, a: R() * 6 }); p.m.visible = true; p.m.position.set(x, p.y, z); p.m.rotation.set(0, p.a, 0); snd.drop(); buzz(15); hudProbes(); doris('probe', 2);
@@ -11,17 +11,17 @@ function clearProbes() { for (const p of probes) { p.on = false; p.m.visible = f
 function probesStep(dt) {
   for (const p of probes) {
     if (!p.on) continue; p.t += dt; const q = p.m.material.uniforms.uEm.value; q[4] = sin(p.t * 7) > .2 ? 3.4 : .2; const d = hyp(p.x - tor.x, p.z - tor.z);
-    if (p.st === 0) { if (d < tor.r * 1.15 + 2 && tor.ef > .5 && tor.g > .9) { p.st = 1; p.r = d; p.h = .5; p.b = Math.atan2(p.z - tor.z, p.x - tor.x); hunt.probeHits++; save.stats.probes++; const pay = Math.round((130 + tor.ef * 55) * hunt.card.pay / 5) * 5; hunt.earn += pay; hudNums(); toast(`Probe data +${cash(pay)}`, 'good'); snd.cash(); doris('probeok', 3); award('probe'); if (save.stats.probes >= 5) award('probe5'); } else if (p.t > 25 && d > 420) { p.on = false; p.m.visible = false; doris('probemiss'); } }
+    if (p.st === 0) { if (d < tor.r * 1.15 + 2 && tor.ef > .5 && tor.g > .9) { p.st = 1; p.r = d; p.h = .5; p.b = Math.atan2(p.z - tor.z, p.x - tor.x); hunt.probeHits++; save.stats.probes++; const got = Math.round((130 + tor.ef * 55) * hunt.card.pay / 5) * 5; pay(got); toast(`Probe data +${cash(got)}`, 'good'); snd.cash(); doris('probeok', 3); award('probe'); if (save.stats.probes >= 5) award('probe5'); } else if (p.t > 25 && d > 420) { p.on = false; p.m.visible = false; doris('probemiss'); } }
     else { p.h += dt * (6 + p.h * .4); p.b -= dt * 2.6; p.r = lerp(p.r, tor.r * 1.05 + p.h * .15, clamp(dt, 0, 1)); p.x = tor.x + cos(p.b) * p.r; p.z = tor.z + sin(p.b) * p.r; p.m.position.set(p.x, groundAt(tor.x, tor.z) + p.h, p.z); p.m.rotation.set(p.t * 4, p.t * 3, p.t * 2); if (p.h > 230) { p.on = false; p.m.visible = false; } }
   }
 }
 /* ---------- honk at farms so that people reach the cellar in time ---------- */
 let hornT = 0;
 function farmStep(dt) {
-  if ((hornT -= dt) > 0 || me !== P || P.fly || tor.t < tor.born - 5) return; hornT = .25;
+  if ((hornT -= dt) > 0 || me !== P || P.fly || !wx.on || tor.t < tor.born - 5) return; hornT = .25;
   for (const o of nearObjs) {
-    if (!o.farm || gone.has(o.id) || hunt.warned.has(o.id) || hyp(o.x - P.x, o.z - P.z) > 52) continue;
-    hunt.warned.add(o.id); save.stats.warned++; const pay = Math.round(20 * hunt.card.pay / 5) * 5; hunt.earn += pay; hudNums(); snd.horn(); toast(`Farm warned +${cash(pay)}`, 'good'); doris('warn', 2); if (save.stats.warned >= 10) award('neighbor'); evacuate(o); break;
+    if (!o.farm || o.mine || gone.has(o.id) || hunt.warned.has(o.id) || hyp(o.x - P.x, o.z - P.z) > 52) continue;
+    hunt.warned.add(o.id); save.stats.warned++; const got = Math.round(20 * hunt.card.pay / 5) * 5; pay(got); snd.horn(); toast(`Farm warned +${cash(got)}`, 'good'); doris('warn', 2); if (save.stats.warned >= 10) award('neighbor'); evacuate(o); break;
   }
 }
 

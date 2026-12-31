@@ -13,47 +13,38 @@ function toast(t, kind = '') {
   const b = $('toasts'); if ([...b.children].some(e => e.textContent === t)) return; const e = document.createElement('div'); e.className = 'toast ' + kind; e.textContent = t; b.append(e); while (b.children.length > 3) b.firstChild.remove(); layoutNotes(); setTimeout(() => { e.remove(); layoutNotes(); }, kind === 'award' ? 3600 : 2300);
 }
 function hudSay(t, who = 'DORIS') { setT('sayw', who); $('sayt').textContent = t; $('say').classList.add('on'); layoutNotes(); }
-function hush() { sayT = sayP = 0; $('say').classList.remove('on'); if (jobsBack > 2 && mode !== 'vf' && !jobsOpen && $('tip').hidden) { jobsOpen = true; jobsT = Math.max(jobsBack, 6); jobsBack = 0; hudJobs(); } else layoutNotes(); }
+function hush() { sayT = sayP = 0; $('say').classList.remove('on'); layoutNotes(); }
 
 /* ---------- the free part of the screen: hints, awards and the co-pilot only use what the buttons leave ---------- */
-let jobsBack = 0;                                                      // seconds the contract list still had when it made room
 const rects = L => L.map(k => screenBox($(k))).filter(r => r.width > 0);
 /* free width between the things on the left and the things on the right, centered when there is plenty */
 function span(L) { let a = safe.l + 8, b = W - safe.r - 8; for (const r of L) if (r.left + r.right < W) a = Math.max(a, r.right + 10); else b = Math.min(b, r.left - 10); const m = Math.min(W / 2 - a, b - W / 2); return m > 185 ? [W / 2 - m, W / 2 + m] : [a, b]; }
 function layoutNotes() {
   if (!inHunt() && !atHome()) return; const o = $('over'), n = $('notes'), y = $('say'), drive = mode !== 'vf', wide = W >= H, talk = y.classList.contains('on');
-  const low = rects(drive ? ['ring', 'sL', 'sR', 'stick', 'probe', 'swap', 'anchor', 'cam', 'brk', 'gas', 'spd', 'out', 'use', 'duck', 'up', 'down'] : ['zoomw']), high = rects(drive ? ['radar', 'ef', 'dist', 'hpb', 'rmap', 'cash', 'frames', 'pause', 'jobs'] : wide ? ['vtop'] : ['vtop', 'chips']);
+  const low = rects(drive ? ['ring', 'sL', 'sR', 'stick', 'probe', 'swap', 'anchor', 'cam', 'brk', 'gas', 'spd', 'out', 'use', 'duck', 'up', 'down'] : ['zoomw']), high = rects(drive ? ['radar', 'ef', 'dist', 'hpb', 'rmap', 'cash', 'frames', 'pause'] : wide ? ['vtop'] : ['vtop', 'chips']);
   let a = safe.l + 8, b = W - safe.r - 8, c = Math.max(0, ...high.map(r => r.bottom)) + 10, foot = null;
   if (wide && drive) { [a, b] = span(high); c = safe.t + (H > 480 ? H * .16 : 10); foot = span(low); if (foot[1] - foot[0] < 240) foot = null; } else if (wide) { const q = crop(); a = q.x + 8; b = q.x + q.w - 8; }
   const d = Math.min(H, ...low.filter(r => r.right > a && r.left < b).map(r => r.top)) - 8, px = v => v.toFixed(1) + 'px', f = foot && Math.min(480, foot[1] - foot[0]);
   Object.assign(o.style, { left: px(a), top: px(c), width: px(b - a), height: px(Math.max(0, d - c)) }); o.classList.toggle('top', wide && drive && !foot); o.classList.toggle('foot', !!foot);
   Object.assign(y.style, foot ? { left: px((foot[0] + foot[1] - f) / 2), width: px(f) } : { left: '', width: '' });
   o.classList.remove('tight', 'small', 'solo'); const up = talk && !foot ? y.offsetHeight + 8 : 0, T = $('toasts'), full = () => n.offsetHeight + up > d - c; o.style.setProperty('--up', px(up)); if (!full() && b - a > 190) return;
-  /* no room for everything: first the contract list closes, then the hint waits, then the older awards go */
-  if (drive && jobsOpen) { jobsBack = jobsT; jobsOpen = false; hudJobs(); return; }
+  /* no room for everything: first the hint waits, then the older awards go */
   if (up || T.firstChild) { o.classList.add('tight'); while (full() && T.children.length > 1) T.firstChild.remove(); if (up && full()) o.classList.add('solo'); if (up && full()) o.classList.add('small'); } else o.classList.add('small');
 }
 
 /* ---------- driving display ---------- */
-const atHome = () => mode === 'yard' || mode === 'home';
-function hudNums() { if (atHome()) setT('cash', cash(save.money)); if (!hunt) return; setT('cash', cash(hunt.earn)); setT('film', frames(hunt.film)); const c = $('cam'), out = hunt.film <= 0 || !!hunt.told; if (c.$o !== out) { c.$o = out; c.classList.toggle('home', out); c.setAttribute('aria-label', out ? 'Head home' : 'Camera'); } }
+const atHome = () => mode === 'home';
+function hudNums() { setT('cash', cash(save.money)); if (hunt) setT('film', frames(hunt.film)); }
 /* the gear button shows what is in hand; the button next to it goes through the bag */
 function hudProbes() {
   if (!hunt) return; const L = bagNow(), s = inHand(), g = L.find(q => q.k === hunt[s]) || L[0], b = $('probe'); show('swap', L.length > 1 && (mode === 'drive' || mode === 'walk')); if (!g) { b.hidden = true; return; } hunt[s] = g.k;
   setT('probeN', g.n > 1 || g.k === 'probe' ? `${g.t} ×${g.n}` : g.t); b.setAttribute('aria-label', `${g.say}, ${g.n} left`); b.disabled = g.n < 1; const i = $('probeI'); if (i.$k !== g.k) { i.$k = g.k; i.setAttribute('d', g.i); }
 }
-let jobsOpen = true, jobsT = 0;
-function hudJobs() {
-  if (!hunt) return; const J = hunt.jobs, n = J.filter(j => j.done).length; const e = $('jobs'); e.setAttribute('aria-expanded', jobsOpen); e.textContent = ''; $('over').classList.toggle('jobs', jobsOpen);
-  const row = (t, c, b, p) => { const s = document.createElement('span'); if (c) s.className = c; s.style.setProperty('--p', p + '%'); const q = document.createElement('div'); q.textContent = t + ' '; if (b) { const m = document.createElement('b'); m.textContent = b; q.append(m); } s.append(q); e.append(s); };
-  if (jobsOpen) for (const j of J) row(jobText(j), j.done ? 'ok' : '', '+' + cash(j.b), Math.round(j.p * 100)); else row(`Contracts ${n} of ${J.length}`, n === J.length ? 'ok' : '', '', n / J.length * 100);
-  layoutNotes();
-}
 function hudMode() {
   const d = mode === 'drive', w = mode === 'walk', a = mode === 'drone', v = mode === 'vf', h = atHome(), go = d || w || a, live = go || v, H = $('hud').classList, b = save.set.steer === 'buttons';
-  show('hud', go || h); show('vf', v); show('over', live || h || mode === 'end'); $('over').classList.toggle('vf', v); H.toggle('fly', !!me.fly); for (const m of ['walk', 'drone', 'yard', 'home']) H.toggle(m, mode === m); H.toggle('hasanchor', d && !!(carC.anchor || carC.scan)); show('menu', mode === 'menu' && !sheetOpen); if (!live && !h) { $('tip').hidden = true; } if (v) { layoutVf(); hudLens(); setT('vxT', { drive: 'Drive', walk: 'Walk', drone: 'Fly' }[vfFrom]); }
-  for (const id of ['radar', 'stat', 'frames', 'jobs', 'cam', 'rmap']) show(id, go); show('ring', d && !b); show('sL', d && b); show('sR', d && b); show('stick', !d); show('anchor', d && !!(carC.anchor || carC.scan)); setT('anchorT', carC.scan ? 'Scan' : 'Anchor'); show('probe', d || w); show('swap', false); show('brk', d); show('gas', d); show('duck', w); show('up', a); show('down', a); show('use', false); useK = ''; hudOut(true);
-  document.body.classList.toggle('lefty', save.set.lefty); if (go || h) hudNums(); if (d || w) hudProbes(); sitHud(); layoutNotes();
+  show('hud', go || h); show('vf', v); show('over', live || h); $('over').classList.toggle('vf', v); H.toggle('fly', !!me.fly); for (const m of ['walk', 'drone', 'home']) H.toggle(m, mode === m); H.toggle('hasanchor', d && !!(carC.anchor || carC.scan)); show('menu', mode === 'menu' && !sheetOpen); if (!live && !h) { $('tip').hidden = true; } if (v) { layoutVf(); hudLens(); setT('vxT', { drive: 'Drive', walk: 'Walk', drone: 'Fly' }[vfFrom]); }
+  for (const id of ['radar', 'stat', 'frames', 'cam', 'rmap']) show(id, go); show('ring', d && !b); show('sL', d && b); show('sR', d && b); show('stick', !d); show('anchor', d && !!(carC.anchor || carC.scan)); setT('anchorT', carC.scan ? 'Scan' : 'Anchor'); show('probe', d || w); show('swap', false); show('brk', d); show('gas', d); show('duck', w); show('up', a); show('down', a); show('use', false); useK = ''; hudOut(true);
+  document.body.classList.toggle('lefty', save.set.lefty); $('out').classList.remove('thr'); if (go || h) hudNums(); if (d || w) hudProbes(); sitHud(); heldHud(); show('dot', h || (w && save.set.view === 'first')); layoutNotes();
 }
 /* standing still, the speed makes room for the door */
 let stillT = 0, useK = '';
@@ -63,19 +54,19 @@ function hudOut(now) {
 }
 /* the big button on foot: whatever can be done right here */
 function hudUse() {
-  const q = foot.busy || (mode === 'walk' || atHome() ? deed : null), k = q ? q.label : '', e = $('use'); if (k !== useK) { useK = k; show('use', !!k); if (k) { setT('useT', k); e.setAttribute('aria-label', k); } layoutNotes(); }
+  const q = foot.busy || (mode === 'walk' || atHome() ? deed : null), k = q ? q.label : '', e = $('use'); if (k !== useK) { useK = k; $('dot').classList.toggle('on', !!k); show('use', !!k); if (k) { setT('useT', k); e.setAttribute('aria-label', k); } layoutNotes(); }
   const p = foot.busy ? Math.round(foot.busy.t / foot.busy.T * 100) + '%' : '0%'; if (e.$p !== p) { e.$p = p; e.style.setProperty('--p', p); }
 }
 let radT = 0;
 function hud(dt) {
   if (sayT > 0 && (sayT -= dt) <= 0) hush();
   const live = inHunt(), hp0 = me === foot ? foot.hp : P.hp, h = $('hurt').style, op = live ? (hurtT > 0 ? hurtO : hp0 < 25 ? .28 : 0) : 0; if (h.$o !== op) { h.$o = op; h.opacity = op; } const ck = live && me === P && seer() === P ? clamp((48 - P.hp) / 60, 0, .62) : 0, cr = $('crack').style; if (cr.$o !== ck) { cr.$o = ck; cr.opacity = ck; }
-  if (atHome()) { hudUse(); return; } if (!live) return; { const now = performance.now(); if (now > bankT) { bankT = now + 2000; bank(); } } const n = efN(), formed = tor.g > .22 || tor.t > tor.born + tor.life;
+  { const now = performance.now(); if (now > bankT) { bankT = now + 2000; bank(); } } if (atHome()) { hudUse(); tut.step(dt); return; } if (!live) return; const n = efN(), formed = wx.on && (tor.g > .22 || tor.t > tor.born + tor.life), label = formed ? 'EF' + n : wx.on ? 'Forming' : 'Clear', far = wx.on ? fmtDist(Math.round(dT(seer()) / 5) * 5) : fmtClock(Math.floor(save.clock * 12) / 12);
   if (mode !== 'vf') {
-    const e = $('ef'); setT(e, formed ? 'EF' + n : 'Forming'); if (e.dataset.n !== String(formed ? n : 0)) e.dataset.n = formed ? n : 0; setT('dist', fmtDist(Math.round(dT(seer()) / 5) * 5)); const hp = Math.round(mode === 'drone' ? dr.bat : hp0), hk = hp + mode; if (hudHp !== hk) { hudHp = hk; $('hp').style.width = hp + '%'; $('hpb').classList.toggle('low', hp < 35); $('hpb').classList.toggle('body', mode === 'walk'); }
-    setT('kmh', String(fmtSpeed(P.v))); setT('unit', speedUnit()); if ((jobsT -= dt) < 0 && jobsOpen) { jobsOpen = false; hudJobs(); } if ((radT -= dt) < 0) { radT = .09; radar(); }
+    const e = $('ef'); setT(e, label); if (e.dataset.n !== String(formed ? n : 0)) e.dataset.n = formed ? n : 0; setT('dist', far); const hp = Math.round(mode === 'drone' ? dr.bat : hp0), hk = hp + mode; if (hudHp !== hk) { hudHp = hk; $('hp').style.width = hp + '%'; $('hpb').classList.toggle('low', hp < 35); $('hpb').classList.toggle('body', mode === 'walk'); }
+    setT('kmh', String(fmtSpeed(P.v))); setT('unit', speedUnit()); if ((radT -= dt) < 0) { radT = .09; radar(); }
     $('anchor').classList.toggle('on', !!I.anchor); hudOut(); hudUse();
-  } else { setT('vef', formed ? 'EF' + n : 'Forming'); setT('vd', fmtDist(Math.round(dT(seer()) / 5) * 5)); setT('vfr', String(hunt.film)); }
+  } else { setT('vef', label); setT('vd', far); setT('vfr', String(hunt.film)); }
   tut.step(dt); tips.step(dt);
 }
 let hudHp = '', bankT = 0;
@@ -98,8 +89,8 @@ function hudLens() {
 }
 const nextLens = () => { const B = bag(); setLens(B[(B.indexOf(lens) + 1) % B.length]); };
 function hudHints(s, q) {
-  setT('est', q.v ? '≈ ' + cash(q.v) : '$0'); $('frame').classList.toggle('lock', s.vis && !s.block); const bad = { 'Too dark': 1, 'View blocked': 1, 'Behind the rain': 1, Repeat: 1 }, lv = hunt.jobs.some(j => j.k === 'live' && !j.done) ? `LIVE ${Math.min(8, Math.floor(hunt.live))}/8 s` : '', key = lv + '|' + q.tags.join('|');
-  const c = $('chips'); if (c.$k !== key) { c.$k = key; c.textContent = ''; const add = (t, k) => { const e = document.createElement('span'); e.textContent = t; e.className = k; c.append(e); }; if (lv) add(lv, 'live'); for (const t of q.tags) add(t, bad[t] ? 'n' : 'y'); layoutNotes(); }
+  setT('est', q.v ? '≈ ' + cash(q.v) : '$0'); $('frame').classList.toggle('lock', s.vis ? !s.block : !wx.on && q.v > 0); const bad = { 'Too dark': 1, 'View blocked': 1, 'Behind the rain': 1, Repeat: 1 }, key = q.tags.join('|');
+  const c = $('chips'); if (c.$k !== key) { c.$k = key; c.textContent = ''; const add = (t, k) => { const e = document.createElement('span'); e.textContent = t; e.className = k; c.append(e); }; for (const t of q.tags) add(t, bad[t] ? 'n' : 'y'); layoutNotes(); }
 }
 let printT = 0;
 function showPrint(cv, v, tags) { const p = $('pc'), up = cv.height > cv.width; p.width = cv.width; p.height = cv.height; p.getContext('2d').drawImage(cv, 0, 0); $('print').classList.toggle('wide', !up); setT('pv', v ? cash(v) : 'No sale'); setT('pt', tags.slice(0, 5).join(', ')); $('print').classList.add('in'); clearTimeout(printT); printT = setTimeout(() => { $('print').classList.remove('in'); printT = setTimeout(toastsGo, 220); }, 1800); }
@@ -122,34 +113,35 @@ function radar() {
   /* world axes, player in the middle, driving direction up */
   x.setTransform(-co * k, -s * k, s * k, -co * k, c, c); const px = Q.x, pz = Q.z, g = clamp(tor.t / 9, .25, 1) * (1 - smooth(tor.life + 6, tor.life + 18, tor.t - tor.born) * .8);
   if (region.coast) { x.fillStyle = '#12384a'; x.beginPath(); for (let i = -8; i <= 8; i++) { const z = pz + i * rg / 6; x.lineTo(-48 - warpU(z) - px, z - pz); } x.lineTo(-3000, rg * 2); x.lineTo(-3000, -rg * 2); x.fill(); }
-  if (echo) { x.globalAlpha = g; x.imageSmoothingEnabled = false; x.drawImage(echo, tor.x - 520 - px, tor.z - 520 - pz, 1040, 1040); x.globalAlpha = 1; }
+  if (echo && wx.on) { x.globalAlpha = g; x.imageSmoothingEnabled = false; x.drawImage(echo, tor.x - 520 - px, tor.z - 520 - pz, 1040, 1040); x.globalAlpha = 1; }
   const u0 = Math.round((px + warpU(pz)) / 200), v0 = Math.round((pz + warpV(px)) / 200), n = Math.ceil(rg / 200) + 1; x.lineCap = 'round';
   for (const paved of [0, 1]) { x.strokeStyle = paved ? '#e8eee9' : '#8f8266'; x.lineWidth = (paved ? 2.6 : 1.6) / k; x.globalAlpha = paved ? .82 : .5; x.beginPath(); for (let i = -n; i <= n; i++) { if (((u0 + i) & 1 ? 0 : 1) === paved && !(region.coast && u0 + i < 0)) for (let j = -7; j <= 7; j++) { const z = pz + j * rg / 6; x[j === -7 ? 'moveTo' : 'lineTo']((u0 + i) * 200 - warpU(z) - px, z - pz); } if (((v0 + i) & 1 ? 0 : 1) === paved) for (let j = -7; j <= 7; j++) { let X = px + j * rg / 6; if (region.coast) X = Math.max(X, -warpU(pz)); x[j === -7 ? 'moveTo' : 'lineTo'](X - px, (v0 + i) * 200 - warpV(X) - pz); } } x.stroke(); }
   x.globalAlpha = 1; x.setTransform(1, 0, 0, 1, 0, 0); x.strokeStyle = '#ffffff2e'; x.lineWidth = 1.5; for (const q of [.33, .66]) { x.beginPath(); x.arc(c, c, c * q, 0, TAU); x.stroke(); }
   /* sweep */ if (!calm) { const a = performance.now() / 1000 * 2.1 % TAU; x.save(); x.translate(c, c); x.rotate(a); for (let i = 0; i < 7; i++) { x.fillStyle = `rgba(160,255,190,${.13 - i * .018})`; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, c, -.09 * (i + 1), -.09 * i); x.fill(); } x.restore(); }
   /* farms: yellow when the storm is heading for them and nobody has warned them */
-  for (const o of loaded) { if (!o.farm || gone.has(o.id)) continue; const [a, b] = at(o.x, o.z); if (hyp(a - c, b - c) > c - 8) continue; const dx = o.x - tor.x, dz = o.z - tor.z, al = dx * sin(tor.h) + dz * cos(tor.h), of = abs(dx * cos(tor.h) - dz * sin(tor.h)), w = hunt && hunt.warned.has(o.id); x.fillStyle = w ? '#8fd8a0' : al > -30 && al < 420 && of < 95 + tor.r ? '#ffd23a' : '#c9d3cf'; x.strokeStyle = '#0a1416'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(a - 7, b); x.lineTo(a, b - 7); x.lineTo(a + 7, b); x.lineTo(a + 5, b); x.lineTo(a + 5, b + 7); x.lineTo(a - 5, b + 7); x.lineTo(a - 5, b); x.closePath(); x.stroke(); x.fill(); }
-  if (up > 1 && hunt && hunt.card.hail && hunt.hx && tor.t > tor.born) { const [a, b] = at(hunt.hx, hunt.hz); x.strokeStyle = '#e59cff'; x.lineWidth = 3; x.setLineDash([5, 5]); x.beginPath(); x.arc(a, b, 105 * k, 0, TAU); x.stroke(); x.setLineDash([]); }
+  for (const o of loaded) { if (!o.farm || o.mine || gone.has(o.id)) continue; const [a, b] = at(o.x, o.z); if (hyp(a - c, b - c) > c - 8) continue; const dx = o.x - tor.x, dz = o.z - tor.z, al = dx * sin(tor.h) + dz * cos(tor.h), of = abs(dx * cos(tor.h) - dz * sin(tor.h)), w = hunt && hunt.warned.has(o.id); x.fillStyle = !wx.on ? '#c9d3cf' : w ? '#8fd8a0' : al > -30 && al < 420 && of < 95 + tor.r ? '#ffd23a' : '#c9d3cf'; x.strokeStyle = '#0a1416'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(a - 7, b); x.lineTo(a, b - 7); x.lineTo(a + 7, b); x.lineTo(a + 5, b); x.lineTo(a + 5, b + 7); x.lineTo(a - 5, b + 7); x.lineTo(a - 5, b); x.closePath(); x.stroke(); x.fill(); }
+  if (up > 1 && wx.on && hunt.card.hail && hunt.hx && tor.t > tor.born) { const [a, b] = at(hunt.hx, hunt.hz); x.strokeStyle = '#e59cff'; x.lineWidth = 3; x.setLineDash([5, 5]); x.beginPath(); x.arc(a, b, 105 * k, 0, TAU); x.stroke(); x.setLineDash([]); }
   for (const p of probes) if (p.on) { const [a, b] = at(p.x, p.z); x.fillStyle = '#ff7a2b'; x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.beginPath(); x.arc(a, b, 6, 0, TAU); x.fill(); x.stroke(); }
   marks(x, at, c);
   const [tx, tz] = at(tor.x, tor.z), L = hyp(tx - c, tz - c) || 1, m = Math.min(L, c - 17), ax = c + (tx - c) / L * m, ay = c + (tz - c) / L * m;
   if ((up > 0 || hunt.path > time) && tor.g > .3) { const [ex, ey] = at(tor.x + tor.vx * 22, tor.z + tor.vz * 22); x.strokeStyle = '#fff'; x.lineWidth = 4; x.setLineDash([8, 7]); x.beginPath(); x.moveTo(tx, tz); x.lineTo(ex, ey); x.stroke(); x.setLineDash([]); }
-  const on = tor.g > .22 || sin(time * 6) > -.2; if (on) { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(ax - 14, ay - 12); x.lineTo(ax + 14, ay - 12); x.lineTo(ax, ay + 14); x.fill(); x.fillStyle = tor.g > .22 ? '#cf2415' : '#d58a12'; x.beginPath(); x.moveTo(ax - 9, ay - 9); x.lineTo(ax + 9, ay - 9); x.lineTo(ax, ay + 8); x.fill(); }
+  const on = wx.on && (tor.g > .22 || sin(time * 6) > -.2); if (on) { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(ax - 14, ay - 12); x.lineTo(ax + 14, ay - 12); x.lineTo(ax, ay + 14); x.fill(); x.fillStyle = tor.g > .22 ? '#cf2415' : '#d58a12'; x.beginPath(); x.moveTo(ax - 9, ay - 9); x.lineTo(ax + 9, ay - 9); x.lineTo(ax, ay + 8); x.fill(); }
   x.save(); x.translate(c, c); if (Q.fly) x.rotate(time * 5); x.fillStyle = Q === P ? '#ff7a2b' : '#7fd0ff'; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -14); x.lineTo(10, 10); x.lineTo(0, 5); x.lineTo(-10, 10); x.closePath(); x.stroke(); x.fill(); x.restore(); x.restore();
 }
 
-/* ---------- first hunt: one hint at a time. The hints follow the player, not the other way round ---------- */
+/* ---------- the first day: one hint at a time. The hints follow the player, not the other way round ---------- */
 const tut = {
-  on: false, k: '', t: 0, n: 0, knows: false, told: false,
+  on: false, k: '', t: 0, n: 0, knows: false,
   T: {
+    look: [touch ? 'Good morning. Left thumb walks. Drag anywhere else to look around.' : 'Good morning. Walk with WASD, drag to look around.', ''], things: [`Look at something and ${touch ? 'tap the button' : 'press E'} to use it. Nearly everything here does something.`, ''], door: [`When you are ready, go to the front door and ${touch ? 'tap' : 'press E for'} Go outside.`, ''],
+    truck: [`That is your truck. Walk to its door and ${touch ? 'tap Get in' : 'press E'}.`, ''],
     gas: [touch ? 'Hold Gas to drive.' : 'Hold W or the up arrow to drive.', 'gas'], steer: [touch ? 'Slide the wheel to steer. Let go and the truck keeps its lane.' : 'Steer with A and D or the arrows. Let go and the truck keeps its lane.', 'ring'],
-    radar: [`The triangle on the radar is the tornado. ${touch ? 'Tap' : 'Click'} the radar to look at it.`, 'radar'], closer: ['Drive toward the red triangle on the radar.', 'radar'], cam: [touch ? 'There it is. Tap the camera.' : 'There it is. Press Space or click the camera.', 'cam'],
-    frame: [touch ? 'Time slows down. Drag to aim, slide to zoom, then press the shutter.' : 'Time slows down. Drag to aim, scroll to zoom, then press Space.', ''], done: ['Closer pays more. Too close pays the scrapyard.', '']
+    radar: [`A storm is forming. The triangle on the radar is where. ${touch ? 'Tap' : 'Click'} the radar to look at it.`, 'radar'], closer: ['Drive toward the red triangle on the radar.', 'radar'], cam: [touch ? 'There it is. Tap the camera.' : 'There it is. Press Space or click the camera.', 'cam'],
+    frame: [touch ? 'Time slows down. Drag to aim, slide to zoom, then press the shutter.' : 'Time slows down. Drag to aim, scroll to zoom, then press Space.', ''], done: ['Paid on the spot. Closer pays more. Too close pays the scrapyard.', '']
   },
-  start() { this.on = true; this.knows = this.told = false; this.k = ''; this.go('gas'); },
+  start() { this.on = true; this.knows = false; this.k = ''; this.go(mode === 'home' ? 'look' : mode === 'walk' ? 'truck' : 'gas'); },
   go(k) {
     if (!this.on) return; this.mark(false); this.k = k; this.t = 0; this.n = 0; const T = this.T[k];
-    if (T && jobsOpen) { jobsOpen = false; hudJobs(); } else if (k === 'wait' && !this.told) { this.told = jobsOpen = true; jobsT = 11; hudJobs(); }   // first the pedals, then the paperwork
     $('tip').hidden = !T; if (T) { setT('tip', T[0]); this.mark(true); } layoutNotes();
   },
   mark(on) { const T = this.T[this.k]; if (T && T[1]) { const id = T[1] === 'ring' && save.set.steer === 'buttons' ? 'sL' : T[1]; $(id).classList.toggle('pulse', on); } },
@@ -161,11 +153,14 @@ const tut = {
   stop() { this.mark(false); this.on = false; this.k = ''; $('tip').hidden = true; layoutNotes(); },
   step(dt) {
     if (!this.on) return; this.t += dt; const k = this.k, up = tor.g > .93 && tor.g > tor.rope, d = dT();
+    if (mode === 'home') { if (k !== 'look' && k !== 'things' && k !== 'door') return this.go('look'); if (k === 'look') { this.n += room.v > .4 ? dt : 0; if (this.n > .8 && this.t > 3) this.go('things'); } else if (k === 'things' && this.t > 9) this.go('door'); return; }
+    if (k === 'look' || k === 'things' || k === 'door') return this.go('truck'); if (k === 'truck') { if (mode === 'drive') this.go('gas'); return; } if (mode === 'walk' && (k === 'gas' || k === 'steer')) return this.go('truck');
+    if (!wx.on && (k === 'radar' || k === 'closer' || k === 'cam')) return this.go('wait');
     if (k !== 'cam' && k !== 'frame' && k !== 'done' && up && d < 460 && (mode === 'drive' || mode === 'walk') && !me.fly) return this.go('cam');
     if (k === 'gas') { if (P.v > 9) this.go('steer'); }
-    else if (k === 'steer') { this.n += abs(P.st) > .3 ? dt : 0; if ((this.n > .7 && this.t > 2) || this.t > 9) this.go(this.knows ? 'wait' : 'radar'); }
+    else if (k === 'steer') { this.n += abs(P.st) > .3 ? dt : 0; if ((this.n > .7 && this.t > 2) || this.t > 9) this.go('wait'); }
     else if (k === 'radar') { if (this.t > 9) this.go('wait'); }
-    else if (k === 'wait') { if (this.t > 7 && up && d >= 460) this.go('closer'); }
+    else if (k === 'wait') { if (wx.on && !this.knows && this.t > 2) { this.knows = true; this.go('radar'); } else if (this.t > 7 && up && d >= 460) this.go('closer'); }
     else if (k === 'closer') { if (this.t > 14) this.go('wait'); }
     else if (k === 'cam') { if (d > 620 || tor.g < .5) this.go('wait'); }
     else if (k === 'done' && this.t > 6.5) { this.stop(); save.tut = true; store(); }

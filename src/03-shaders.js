@@ -10,7 +10,7 @@ const U = {
   uAmbU: { value: new V3() }, uAmbD: { value: new V3() }, uHzC: { value: new V3() }, uHzW: { value: new V3() }, uZen: { value: new V3() },
   uCloA: { value: new V3() }, uCloB: { value: new V3() }, uCoreC: { value: new V3() }, uDirt: { value: new V3() }, uDust: { value: new V3() },
   uTor: { value: new V3(0, 0, 300) }, uTs: { value: new T3.Vector4(20, 1, 1, 0) },         // radius, strength, grow, rope
-  uFl: { value: 0 }, uFlP: { value: new T3.Vector2() }, uFog: { value: 640 }, uNight: { value: 0 }, uWet: { value: 0 }, uBow: { value: 0 },
+  uFl: { value: 0 }, uFlP: { value: new T3.Vector2() }, uFog: { value: 640 }, uNight: { value: 0 }, uWet: { value: 0 }, uBow: { value: 0 }, uFair: { value: 0 },
   uCore: { value: new T3.Vector4(0, 0, 200, 0) },                                         // rain core: x, z, radius, strength
   uHl: { value: new T3.Vector4(1, 1, 0, 0) },                                             // hills, ditches, coast, spare
   uLp: { value: new V3() }, uLd: { value: new V3(0, 0, 1) }, uLi: { value: 0 },            // head lamps
@@ -21,7 +21,7 @@ const U = {
 };
 
 const GL = `
-uniform float uT,uExp,uFl,uFog,uNight,uWet,uLi,uBow,uShS,uSkyline;
+uniform float uT,uExp,uFl,uFog,uNight,uWet,uLi,uBow,uFair,uShS,uSkyline;
 uniform vec2 uRes,uSunH,uFlP;
 uniform vec3 uEye,uSunD,uSunC,uAmbU,uAmbD,uHzC,uHzW,uZen,uCloA,uCloB,uCoreC,uDirt,uDust,uTor,uLp,uLd;
 uniform vec4 uTs,uCore,uHl,uWind;

@@ -63,8 +63,8 @@ const LOOK = { get jacket() { return linOf(JACKETS[save.look.jacket][1]); }, get
 function drawPeople() {
   for (const k in crewM) crewM[k].count = 0;
   if (peeps.self) {
-    const f = foot, b = f.busy; person({ x: f.x, y: f.y, z: f.z, g: f.fly ? groundAt(f.x, f.z) : f.y, h: f.h, ph: f.ph, sp: f.v, low: f.fly ? 0 : f.low, act: f.fly ? '' : b ? b.act || 'work' : mode === 'drone' || (mode === 'vf' && vfFrom === 'drone') ? 'phone' : inHunt() || mode === 'yard' ? '' : f.pose || '', tilt: f.fly ? f.spin : 0, roll: f.fly ? f.spin * .7 : 0, flail: f.fly, pack: true, jacket: LOOK.jacket, skin: LOOK.skin, pants: linOf(PANTS[0]), flat: f.low > .5, hat: LOOK.hat, hatc: LOOK.hatc, nod: clamp(-f.tilt, -.5, .3), turn: f.v < .3 ? clamp(wrapA(f.yaw - f.h), -1, 1) : 0 });
+    const f = foot, b = f.busy; person({ x: f.x, y: f.y, z: f.z, g: f.fly ? groundAt(f.x, f.z) : f.y, h: f.h, ph: f.ph, sp: f.v, low: f.fly ? 0 : f.low, act: f.fly ? '' : b ? b.act || 'work' : mode === 'drone' || (mode === 'vf' && vfFrom === 'drone') ? 'phone' : inHunt() ? '' : f.pose || '', tilt: f.fly ? f.spin : 0, roll: f.fly ? f.spin * .7 : 0, flail: f.fly, pack: true, jacket: LOOK.jacket, skin: LOOK.skin, pants: linOf(PANTS[0]), flat: f.low > .5, hat: LOOK.hat, hatc: LOOK.hatc, nod: clamp(-f.tilt, -.5, .3), turn: f.v < .3 ? clamp(wrapA(f.yaw - f.h), -1, 1) : 0 });
   }
-  const S = seer(); for (const q of folk) if (hyp(q.x - S.x, q.z - S.z) < 190) person(q);
+  const S = seer(); if (mode !== 'home' || snapping) for (const q of folk) if (hyp(q.x - S.x, q.z - S.z) < 190) person(q);
   for (const k in crewM) { const m = crewM[k]; m.visible = m.count > 0; if (!m.count) continue; m.instanceMatrix.updateRange.count = m.count * 16; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) { m.instanceColor.updateRange.count = m.count * 3; m.instanceColor.needsUpdate = true; } }
 }

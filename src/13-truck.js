@@ -23,7 +23,7 @@ function buildTruck(id = save.car, up = save.up, paint = save.paint) {
   for (const z of w.all || [w.zf, w.zr]) for (const x of [w.x, -w.x]) { const g = new T3.Group(); g.position.set(x, wr, z); const m = add(wg, 0, 0, 0, 1, g); truck.add(g); wheels.push({ g, m, front: z > 0, x, z, r: wr }); }
 }
 function makeTruck() {
-  carMat = objMaterial({ uEm: { value: carEm } }); truck = new T3.Group(); truck.rotation.order = 'YXZ'; scene.add(truck);
+  carMat = objMaterial({ uEm: { value: carEm } }); cutCab(carMat); truck = new T3.Group(); truck.rotation.order = 'YXZ'; scene.add(truck);
   /* soft contact shadow, also used when the shadow map is off */
   blob = new T3.Mesh(new T3.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat(`varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, `uniform float uA;varying vec2 q;void main(){float d=length(max(abs(q)-vec2(.45,.6),0.)/vec2(.55,.4));gl_FragColor=vec4(0.,0.,0.,uA*(1.-smoothstep(0.,1.,d)));}`, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }, { uA: { value: .55 } }));
   blob.renderOrder = 52; blob.rotation.order = 'YXZ'; scene.add(blob);

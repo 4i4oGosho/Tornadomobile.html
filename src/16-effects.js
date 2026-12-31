@@ -86,7 +86,7 @@ function strike(x, z) {
 }
 function lightningStep(dt) {
   nextL -= dt; flash = Math.max(0, flash - dt * 2.3); power = Math.max(0, power - dt);
-  if (nextL < 0) { strike(); const n = hunt && hunt.card.night; nextL = n ? 1.7 + R() * 2.6 : 3.2 + R() * 5.5; if (R() < .25) nextL = .35 + R() * .5; }
+  if (!wx.on && mode !== 'menu') nextL = Math.max(nextL, 1); else if (nextL < 0) { strike(); const n = hunt && hunt.card.night; nextL = n ? 1.7 + R() * 2.6 : 3.2 + R() * 5.5; if (R() < .25) nextL = .35 + R() * .5; }
   let fl = flash; for (const B of bolts) { if (B.t <= 0) continue; B.t -= dt; const k = 1 - B.t / B.T; B.br.value = B.t <= 0 ? 0 : k < .13 ? 1 : k < .22 ? .3 : k < .36 ? .95 : Math.max(0, 1 - (k - .36) / .64); if (B.t <= 0) B.m.visible = false; else fl = Math.max(fl, B.br.value * .55 * flashMax); }
   U.uFl.value = fl;
 }

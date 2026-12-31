@@ -34,14 +34,16 @@ const blocked = (x, z, r = .38) => { let b = height(x, z) < -1.3; walkInto(x, z,
 function resetFoot() { Object.assign(foot, { hp: 100, fly: 0, low: 0, down: false, shel: null, busy: null, wind: 0, hitT: 0, lock: 0, v: 0, vx: 0, vz: 0, ph: 0, pose: '', slow: 1 }); folk.length = ruins.length = stones.length = 0; gnome = null; deed = null; hudDuck(); }
 /* in the menus the driver stands next to the vehicle */
 function standBy(lz, pose_) { const [x, z] = placeAt(P, carC.wheel.x + 1.15, lz); Object.assign(foot, { x, z, y: groundAt(x, z), h: bearing(P), yaw: bearing(P), v: 0, ph: 0, low: 0, fly: 0, tilt: 0, pose: pose_ }); }
-/* the last picture of a hunt. Whoever was carried away sits on the bale they were found in */
-function endPose(kind) { me = P; dr.out = dr.back = false; foot.fly = 0; foot.shel = null; foot.busy = null; foot.down = false; foot.low = 0; if (P.fly) return; standBy(.4, kind === 'ok' ? 'up' : kind === 'gone' ? 'sit' : 'phone'); foot.h = foot.yaw = P.h + 1.2; }
+/* a free place next to the vehicle, or null */
+function besideCar() { const w = carC.wheel.x + 1.0; for (const [a, b] of [[w, .35], [-w, .35], [w, -1.7], [-w, -1.7], [0, -carC.len - .9], [0, carC.len + .9]]) { const q = placeAt(P, a, b); if (!blocked(...q)) return q; } return null; }
+/* out of the door, without asking whether that is wise */
+function climbDown(at = besideCar()) {
+  if (!at) at = placeAt(P, carC.wheel.x + 1, .35); release(); P.vx = P.vz = P.v = 0; Object.assign(foot, { x: at[0], z: at[1], y: height(...at), h: Math.atan2(at[0] - P.x, at[1] - P.z), vx: 0, vz: 0, v: 0, ph: 0, fly: 0, low: 0, down: false, shel: null, busy: null, wind: 0, tilt: .04, lock: 0, spin: 0, safe: 1.5 });
+  foot.yaw = wx.on && tor.g > .2 && dT() < 700 ? bearing(P) : P.h; me = foot; mode = 'walk'; camFirst = true; look = 0; lockLook = false; deed = null; deedT = 0; snd.door(); buzz(12); hudMode(); return true;
+}
 function getOut() {
   if (mode !== 'drive' || paused || P.fly || !hunt) return; if (abs(P.v) > 1.6 || P.air) { toast('Stop first'); return; }
-  const w = carC.wheel.x + 1.0; let at = null; for (const [a, b] of [[w, .35], [-w, .35], [w, -1.7], [-w, -1.7], [0, -carC.len - .9], [0, carC.len + .9]]) { const q = placeAt(P, a, b); if (!blocked(...q)) { at = q; break; } }
-  if (!at) { toast('No room to open the door'); return; }
-  release(); P.vx = P.vz = P.v = 0; Object.assign(foot, { x: at[0], z: at[1], y: height(...at), h: Math.atan2(at[0] - P.x, at[1] - P.z), vx: 0, vz: 0, v: 0, ph: 0, fly: 0, low: 0, down: false, shel: null, busy: null, wind: 0, tilt: .04, lock: 0, spin: 0, safe: 1.5 });
-  foot.yaw = tor.g > .2 && dT() < 700 ? bearing(P) : P.h; me = foot; mode = 'walk'; camFirst = true; look = 0; lockLook = false; deed = null; deedT = 0; snd.door(); buzz(12); hudMode(); tips.show('walk'); if (!hunt.walked) { hunt.walked = .01; doris('outside', 2); }
+  const at = besideCar(); if (!at) { toast('No room to open the door'); return; } climbDown(at); tips.show('walk'); if (!hunt.walked) { hunt.walked = .01; doris('outside', 2); }
 }
 const nearCar = m => !P.fly && boxGap(foot.x, foot.z, P.x, P.z, P.h, carC.wheel.x + .22, carC.len)[0] < m;
 function getIn() {
@@ -55,16 +57,16 @@ function wrecked() {
 function harm(n, src) {
   if (!hunt || !inHunt() || foot.hp <= 0 || foot.shel || foot.fly || foot.safe > 0) return; if (save.gear.helmet && src === 'debris') n *= .6;
   foot.hp -= n; foot.hitT = 5; hurtO = Math.max(hurtT > 0 ? hurtO : 0, clamp(.34 + n * .04, 0, .85)); hurtT = Math.max(hurtT, Math.min(.5, .12 + n * .03)); if (n > 2) buzz(Math.min(120, 20 + n * 4)); if (n > 5 && foot.busy) foot.busy = null; if (foot.hp < 35) doris('lowfoot');
-  if (foot.hp <= 0) { foot.hp = 0; finish('foot'); }
+  if (foot.hp <= 0) { foot.hp = 1; blackout('foot'); }
 }
 
 /* ---------- walking ---------- */
 let stampF = 0;
 function footStep(dt) {
-  const f = foot, K = I.key, storm_ = inHunt(), d = storm_ ? dT(f) : 1e9; f.hitT = Math.max(0, f.hitT - dt); f.safe = Math.max(0, (f.safe || 0) - dt); if (f.fly) return footFlight(dt);
+  const f = foot, K = I.key, storm_ = true, d = dT(f); f.hitT = Math.max(0, f.hitT - dt); f.safe = Math.max(0, (f.safe || 0) - dt); if (f.fly) return footFlight(dt);
   if (storm_ && f.hitT <= 0 && f.hp < 100) f.hp = Math.min(100, f.hp + dt * 2); if (f.shel) return shelterStep(dt, d);
-  const on = mode === 'walk' || mode === 'yard', key = (a, b) => (K[a] || K[b] ? 1 : 0); let mx = on ? I.mx + key('ArrowRight', 'KeyD') - key('ArrowLeft', 'KeyA') : 0, mz = on ? I.my + key('ArrowUp', 'KeyW') - key('ArrowDown', 'KeyS') : 0, m = hyp(mx, mz); if (m > 1) { mx /= m; mz /= m; m = 1; }
-  if (f.busy) { if (m > .5) { f.busy = null; } else { const b = f.busy; mx = mz = m = 0; if ((b.t += dt) >= b.T) { f.busy = null; deedT = 0; b.done(); if (mode === 'end') return; } } }
+  const on = mode === 'walk' && !fading, key = (a, b) => (K[a] || K[b] ? 1 : 0); let mx = on ? I.mx + key('ArrowRight', 'KeyD') - key('ArrowLeft', 'KeyA') : 0, mz = on ? I.my + key('ArrowUp', 'KeyW') - key('ArrowDown', 'KeyS') : 0, m = hyp(mx, mz); if (m > 1) { mx /= m; mz /= m; m = 1; }
+  if (f.busy) { if (m > .5) { f.busy = null; } else { const b = f.busy; mx = mz = m = 0; if ((b.t += dt) >= b.T) { f.busy = null; deedT = 0; b.done(); if (me !== f || mode === 'home') return; } } }
   if (m > .3 && f.down && f.autoUp) { f.down = false; f.autoUp = false; }
   f.low = damp(f.low, f.down ? 1 : 0, 7, dt); const deep = clamp(-.62 - height(f.x, f.z), 0, 2), crop_ = storm_ && surfaceAt(f.x, f.z) === 0 ? .86 : 1; let sp = lerp(WALK, CRAWL, f.low) * crop_ * (1 - clamp(deep * .55, 0, .7)) * f.slow;
   /* the wind pushes, inwards and around; whoever lies flat gives it little to hold on to */
@@ -73,23 +75,22 @@ function footStep(dt) {
   f.vx = damp(f.vx, wx, go > .1 ? 11 : 14, dt); f.vz = damp(f.vz, wz, go > .1 ? 11 : 14, dt); f.x += f.vx * dt; f.z += f.vz * dt; f.slow = 1; let hop = 0;
   /* walls, trees, vehicles */
   walkInto(f.x, f.z, .36, (o, gap, nx, nz, soft_) => { if (soft_ === 'line') { if (gap < .8) { f.slow = .5; hop = Math.max(hop, .62 * (1 - gap / .8)); } return; } if (soft_) { f.slow = Math.min(f.slow, .6); return; } const k = .36 - gap; f.x += nx * k; f.z += nz * k; });
-  if (!P.fly && (storm_ || mode === 'yard') && truck.visible) { const g = boxGap(f.x, f.z, P.x, P.z, P.h, carC.wheel.x + .22, carC.len); if (g[0] < .36) { f.x += g[1] * (.36 - g[0]); f.z += g[2] * (.36 - g[0]); } }
-  for (const q of cars) { if (abs(q.x - f.x) > 8 || abs(q.z - f.z) > 8) continue; const g = boxGap(f.x, f.z, q.x, q.z, q.h, .98, CARLEN[q.k]); if (g[0] < .36) { const v = q.v; f.x += g[1] * (.4 - g[0]); f.z += g[2] * (.4 - g[0]); if (v > 3 && f.hitT < 4.4) { harm(6 + v * 2.2, 'car'); snd.hit(500, .3, 1.2); doris('runover', 2); q.v *= .3; if (mode === 'end') return; } } }
+  if (!P.fly) { const g = boxGap(f.x, f.z, P.x, P.z, P.h, carC.wheel.x + .22, carC.len); if (g[0] < .36) { f.x += g[1] * (.36 - g[0]); f.z += g[2] * (.36 - g[0]); } }
+  for (const q of cars) { if (abs(q.x - f.x) > 8 || abs(q.z - f.z) > 8) continue; const g = boxGap(f.x, f.z, q.x, q.z, q.h, .98, CARLEN[q.k]); if (g[0] < .36) { const v = q.v; f.x += g[1] * (.4 - g[0]); f.z += g[2] * (.4 - g[0]); if (v > 3 && f.hitT < 4.4) { harm(6 + v * 2.2, 'car'); snd.hit(500, .3, 1.2); doris('runover', 2); q.v *= .3; } } }
   if (deep > 1.05) { f.x -= f.vx * dt * 1.2; f.z -= f.vz * dt * 1.2; if (height(f.x, f.z) < -1.75) { const a = roadHeadingZ(f.z) - Math.PI / 2; f.x += sin(a + Math.PI) * dt * 3; f.z += cos(a + Math.PI) * dt * 3; } }
   const gy = Math.max(height(f.x, f.z), -1.6) + hop; f.y = damp(f.y, gy, 16, dt); f.v = hyp(f.vx, f.vz); if (hunt) hunt.walked += f.v * dt; save.stats.walked += f.v * dt / 1000;
   if (go > .3) f.h += clamp(wrapA(Math.atan2(wx, wz) - f.h), -11 * dt, 11 * dt); else if (mode === 'vf' && vfFrom === 'walk') f.h += clamp(wrapA(vy - f.h), -8 * dt, 8 * dt);
   /* steps you can hear, and a trail through the crop */
-  const ph0 = f.ph; f.ph += f.v * dt * lerp(1.9, 3.2, f.low) / (.8 + .06 * f.v); if (f.v > .5 && Math.floor(f.ph / Math.PI) !== Math.floor(ph0 / Math.PI)) { const sf = storm_ || mode === 'yard' ? surfaceAt(f.x, f.z) : 2; snd.step(deep > .05 ? -1 : sf, f.v); if (deep > .05) puff('splash', f.x, -.55, f.z, 0, 1.4, 0, WHITEV, .5); else if (sf < 2 && wetNow < .5 && f.v > 3) puff('dust', f.x, f.y + .06, f.z, 0, .4, 0, sf === 1 ? U.uDirt.value : null, .35); }
+  const ph0 = f.ph; f.ph += f.v * dt * lerp(1.9, 3.2, f.low) / (.8 + .06 * f.v); if (f.v > .5 && Math.floor(f.ph / Math.PI) !== Math.floor(ph0 / Math.PI)) { const sf = surfaceAt(f.x, f.z); snd.step(deep > .05 ? -1 : sf, f.v); if (deep > .05) puff('splash', f.x, -.55, f.z, 0, 1.4, 0, WHITEV, .5); else if (sf < 2 && wetNow < .5 && f.v > 3) puff('dust', f.x, f.y + .06, f.z, 0, .4, 0, sf === 1 ? U.uDirt.value : null, .35); }
   if (storm_ && f.v > .4 && (stampF -= f.v * dt) < 0) { stampF = .4; if (surfaceAt(f.x, f.z) === 0) stampMap(tramp, U.tM.value, f.x, f.z, lerp(.38, .7, f.low), .8); }
-  if (!storm_) return;
-  if (w > 15.5 && !f.down && R() < dt * (w - 13) * .3) { f.down = f.autoUp = true; harm(3, 'fall'); if (mode === 'end') return; snd.hit(260, .2, .7); doris('knocked', 2); hudDuck(); } if (w > 8 && !f.down) tips.show('duck');
-  if (d < tor.r * 2.4 && w > 0) { harm(dt * 9 * (tor.r * 2.4 - d) / tor.r * lerp(1, .45, f.low), 'wind'); if (mode === 'end') return; doris('nearfoot'); }
-  if (d < tor.r * 1.02 && tor.ef > .8 && tor.g > .6 && !(f.low > .8 && tor.ef < 1.7)) { if (mode === 'vf' || mode === 'drone') leaveCam(); f.fly = .01; f.spin = 0; f.busy = null; f.down = false; snd.whoosh(); shake = 1; buzz([60, 40, 120]); doris('taken', 3); hudMode(); }
+  if (w > 15.5 && !f.down && R() < dt * (w - 13) * .3) { f.down = f.autoUp = true; harm(3, 'fall'); snd.hit(260, .2, .7); doris('knocked', 2); hudDuck(); } if (w > 8 && !f.down) tips.show('duck');
+  if (d < tor.r * 2.4 && w > 0) { harm(dt * 9 * (tor.r * 2.4 - d) / tor.r * lerp(1, .45, f.low), 'wind'); doris('nearfoot'); }
+  if (d < tor.r * 1.02 && tor.ef > .8 && tor.g > .6 && !fading && !(f.low > .8 && tor.ef < 1.7)) { if (mode === 'vf' || mode === 'drone') leaveCam(); f.fly = .01; f.spin = 0; f.busy = null; f.down = false; snd.whoosh(); shake = 1; buzz([60, 40, 120]); doris('taken', 3); hudMode(); }
 }
 /* carried off without a vehicle. It ends well, but not on the player's schedule */
 function footFlight(dt) {
   const f = foot, a = Math.atan2(f.z - tor.z, f.x - tor.x) - dt * 2.7, q = lerp(dT(f), tor.r * 1.35 + f.fly * 4, clamp(dt * 2, 0, 1)), ox = f.x, oz = f.z; f.fly += dt; f.spin += dt * 4.6; shake = Math.max(shake, .35); f.x = tor.x + cos(a) * q; f.z = tor.z + sin(a) * q; f.y += dt * (6 + f.fly * 6.5); f.vx = (f.x - ox) / Math.max(dt, .001); f.vz = (f.z - oz) / Math.max(dt, .001); f.h += dt * 3; f.wind = 30;
-  if (f.fly > 3.3) finish('gone');
+  if (f.fly > 3.3) blackout('gone');
 }
 /* back out of the viewfinder or the drone, whatever is open */
 function leaveCam() { if (mode === 'vf') vfOff(); if (mode === 'drone') droneOff(); }
@@ -131,7 +132,6 @@ function detour(o, x, z, tx, tz) {
 }
 /* a warned family whose house fell on the cellar door */
 function trap(o) { const q = cellarOf(o); if (!q || hunt.trapped.some(t => t.q === q)) return; hunt.trapped.push({ q, done: false, t: 0 }); q.stuck = true; toast('The cellar door is blocked'); tips.show('trap'); }
-const rescues = () => hunt ? hunt.trapped.filter(t => !t.done).length : 0;
 
 function folkStep(dt) {
   for (let i = folk.length - 1; i >= 0; i--) {
@@ -147,7 +147,7 @@ function folkStep(dt) {
 /* ---------- camera behind the shoulder, or through the eyes ---------- */
 const _o = new V3();
 function footCamera(dt, por, jx, jy) {
-  const f = foot, first = save.set.view === 'hood' && !f.fly && !f.shel && mode === 'walk', K = Math.min(1, dt || .016);
+  const f = foot, first = save.set.view === 'first' && !f.fly && !f.shel, K = Math.min(1, dt || .016);
   if (f.shel) {                                                        /* safe behind the cellar door, with a view of the sky */
     const o = f.shel, b = Math.atan2(tor.x - o.x, tor.z - o.z) + f.peek, D = por ? 6 : 5.2; peeps.self = false; cam.fov = por ? 66 : 54; _p.set(o.x - sin(b) * D, o.y + 1.5, o.z - cos(b) * D); _p.y = Math.max(_p.y, groundAt(_p.x, _p.z) + .8); dodge(_p, o.x, o.y + 1.3, o.z, .3); if (camFirst) eye.copy(_p); else eye.lerp(_p, 1 - Math.exp(-K * 4)); camFirst = false; if (dragId === null) f.peek = damp(f.peek, 0, .4, K);
     cam.position.set(eye.x + jx, eye.y + jy, eye.z); cam.lookAt(o.x + sin(b) * 9, o.y + 3.1, o.z + cos(b) * 9); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return;
@@ -161,4 +161,4 @@ function footCamera(dt, por, jx, jy) {
   cam.position.set(eye.x + jx, eye.y + jy, eye.z); if (f.fly) cam.lookAt(f.x, f.y + 1, f.z); else cam.lookAt(eye.x + sx * cos(p) * 10, eye.y + .1 + sin(p) * 10, eye.z + cz * cos(p) * 10); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }
 /* a finger on the picture turns the head */
-function footLook(dx, dy) { const f = foot; f.dragT = time; f.lock = 0; if (f.shel) { f.peek = clamp(f.peek - dx * .006, -2.6, 2.6); return; } f.yaw = wrapA(f.yaw - dx * .0062); f.tilt = clamp(f.tilt - dy * .0042, -.75, .7); }
+function footLook(dx, dy) { const f = foot; f.dragT = time; f.lock = 0; if (f.shel) { f.peek = clamp(f.peek - dx * .006, -2.6, 2.6); return; } f.yaw = wrapA(f.yaw - dx * .0062); f.tilt = save.set.view === 'first' ? clamp(f.tilt - dy * .0048, -1.25, 1.2) : clamp(f.tilt - dy * .0042, -.75, .7); }

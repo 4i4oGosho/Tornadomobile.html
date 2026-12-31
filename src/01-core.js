@@ -26,13 +26,14 @@ const UP0 = { engine: 0, armor: 0, radar: 0, tires: 0, film: 0, probe: 0, tele: 
 /* gear by level, looks of the player. The numbers next to them are the highest allowed values */
 const GEAR0 = { kit: 0, helmet: 0, light: 0, rocket: 0, drone: 0, balloon: 0, tripod: 0, mast: 0 }, GEARN = { kit: 3, helmet: 1, light: 1, rocket: 3, drone: 2, balloon: 2, tripod: 1, mast: 2 };
 const LOOK0 = { jacket: 0, skin: 1, hat: 0 }, LOOKN = { jacket: 7, skin: 4, hat: 4 }, GNOMES = 14;
-const SET0 = { units: 'metric', quality: 'auto', steer: 'slider', sens: 1, assist: true, haptics: true, music: true, view: 'chase', lefty: false, turn: false };
+const SET0 = { units: 'metric', quality: 'auto', steer: 'slider', sens: 1, assist: true, haptics: true, music: true, view: 'first', lefty: false, turn: false };
 const save = {
-  v: 2, money: 0, day: 1, best: 0, mute: false, rep: 0,
+  v: 3, money: 0, day: 1, best: 0, mute: false, rep: 0,
   up: { ...UP0 }, set: { ...SET0 }, cars: ['pickup'], car: 'pickup', paint: 0,
   seen: {}, ach: {}, stats: { hunts: 0, photos: 0, earned: 0, km: 0, flights: 0, warned: 0, probes: 0, wrecks: 0, maxEf: 0, walked: 0, rescued: 0, pets: 0, hail: 0, slept: 0, scans: 0, catcher: 0, helped: 0, surveys: 0 }, tut: false,
   auto: -1, pend: 0,                                                   // quality level found on this device; money of an interrupted hunt
   gear: { ...GEAR0 }, look: { ...LOOK0 }, homes: ['prairie'], home: 'prairie', furn: [], gnomes: [],
+  clock: 7.3, at: 'prairie', done: -1, sights: {}, used: {},                    // hour of the day, region you are in, storms of today that already came, subjects photographed
   rest: 0, hints: {}, news: null, deal: 0                              // bonus from a good night, hints already seen, last hunt for the TV news, day of the last bargain
 };
 const FRESH_SAVE = JSON.stringify(save);
@@ -48,6 +49,7 @@ function loadSave(raw) {
   save.mute = !!s.mute; save.tut = !!s.tut; save.auto = clamp(Math.round(num(s.auto, -1)), -1, 3); save.pend = Math.max(0, Math.round(num(s.pend, 0)));
   if (isObj(s.up)) for (const k in UP0) save.up[k] = clamp(Math.round(num(s.up[k], 0)), 0, k === 'tele' || k === 'wide' ? 1 : 3);
   if (isObj(s.set)) for (const k in SET0) if (typeof s.set[k] === typeof SET0[k]) save.set[k] = s.set[k];
+  if (!(s.v >= 3) || !['first', 'chase'].includes(save.set.view)) save.set.view = 'first';   // since version 4 you look through your own eyes; the old view is a setting
   if (Array.isArray(s.cars)) save.cars = [...new Set(['pickup', ...s.cars.filter(c => typeof c === 'string')])];
   if (typeof s.car === 'string' && save.cars.includes(s.car)) save.car = s.car;
   save.paint = clamp(Math.round(num(s.paint, 0)), 0, 7);
@@ -55,9 +57,10 @@ function loadSave(raw) {
   if (isObj(s.look)) for (const k in LOOK0) save.look[k] = clamp(Math.round(num(s.look[k], LOOK0[k])), 0, LOOKN[k]);
   if (Array.isArray(s.homes)) save.homes = [...new Set(['prairie', ...s.homes.filter(c => typeof c === 'string')])]; if (typeof s.home === 'string' && save.homes.includes(s.home)) save.home = s.home;
   if (Array.isArray(s.furn)) save.furn = [...new Set(s.furn.filter(c => typeof c === 'string'))].slice(0, 60); if (Array.isArray(s.gnomes)) save.gnomes = [...new Set(s.gnomes.filter(n => Number.isInteger(n) && n >= 0 && n < GNOMES))];
+  save.clock = clamp(num(s.clock, 7.3), 0, 23.99); save.at = typeof s.at === 'string' ? s.at : save.home; save.done = clamp(Math.round(num(s.done, -1)), -1, 9);
   save.rest = clamp(num(s.rest, 0), 0, .3); save.deal = Math.max(0, Math.round(num(s.deal, 0)));
   if (isObj(s.news) && typeof s.news.h === 'string' && typeof s.news.s === 'string') save.news = { h: s.news.h.slice(0, 90), s: s.news.s.slice(0, 260), d: Math.max(1, Math.round(num(s.news.d, 1))), k: typeof s.news.k === 'string' ? s.news.k.slice(0, 12) : 'cone', e: clamp(Math.round(num(s.news.e, 1)), 0, 5), m: Math.max(0, Math.round(num(s.news.m, 0))), p: String(s.news.p || '').slice(0, 40), ok: !!s.news.ok };
-  for (const k of ['seen', 'ach', 'hints']) if (isObj(s[k])) for (const j in s[k]) if (typeof s[k][j] === 'number') save[k][j] = s[k][j];
+  for (const k of ['seen', 'ach', 'hints', 'sights', 'used']) if (isObj(s[k])) for (const j in s[k]) if (typeof s[k][j] === 'number') save[k][j] = s[k][j];
   if (isObj(s.stats)) for (const k in save.stats) save.stats[k] = Math.max(0, num(s.stats[k], 0));
   /* first version: no reputation yet, so estimate it from days and money. The controls are new, so the hints come once more */
   if (old && !s.rep) { save.rep = Math.round(save.money + save.best + (save.day - 1) * 220); save.stats.hunts = save.day - 1; save.tut = false; }

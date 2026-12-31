@@ -1,4 +1,4 @@
-/* ==================== 21 co-pilot, awards, results, garage rules, album ==================== */
+/* ==================== 21 co-pilot, awards, garage rules, album ==================== */
 /* DORIS: Doppler Observation and Route Information System. cd: seconds before the same remark may return */
 const LINES = {
   start: { cd: 0, L: ['The storm is straight ahead. Try to stay on the road. It is what the road is for.', 'Good evening. The forecast calls for poor decisions.', 'Radar is up, tires are round, insurance is theoretical.', 'Storm ahead. I took the liberty of notifying your next of kin.', 'Seat belt, camera, courage. Two out of three will do.'] },
@@ -10,7 +10,7 @@ const LINES = {
   ef3: { cd: 200, L: ['Now EF3. That is the car-throwing kind. We are in a car.', 'EF3 and growing. So is my concern.'] },
   ef5: { cd: 200, L: ['EF5. Statistically, this is where sensible people leave.', 'That is an EF5. There is no EF6. I checked.'] },
   rope: { cd: 90, L: ['It is roping out. Last chance for a portrait.', 'The tornado is losing its figure. Final frames, please.'] },
-  gone: { cd: 60, L: ['And it is gone. Let us also be gone.', 'Show over. Nobody clapped, but I felt it.'] },
+  gone: { cd: 60, L: ['And it is gone. The sky will send another one.', 'Show over. Nobody clapped, but I felt it.'] },
   near: { cd: 45, L: ['You are very close. I say this with love.', 'That is not wind noise. That is the tornado.', 'The scenery is now moving sideways. We should not join it.'] },
   far: { cd: 60, L: ['The storm is getting away. The gas pedal is on the right.', 'We appear to be chasing nothing. It is a peaceful hobby.'] },
   lift: { cd: 5, L: ['We are airborne. Technically, this is flying.', 'No panic. Actually, a little panic.', 'Please return your seat to the upright position. Any upright position.'] },
@@ -20,7 +20,7 @@ const LINES = {
   zap: { cd: 5, L: ['We have been struck by lightning. The radio now gets every station.', 'Direct hit. My clock says 1985.'] },
   low: { cd: 45, L: ['The truck would like a word. Several, in fact.', 'Smoke is coming out of the engine. It belongs inside.'] },
   film3: { cd: 5, L: ['Three frames left. Make them count, or at least make them sharp.'] },
-  out: { cd: 2, L: ['That was the last frame. We can go home now. Please.', 'Camera empty. Dignity, optional. Drive.'] },
+  out: { cd: 2, L: ['That was the last frame. There is more film at home, and at gas stations.', 'Camera empty. Dignity, optional. Drive.'] },
   empty: { cd: 6, L: ['No frames left. You could try remembering it.'] },
   repeat: { cd: 12, L: ['We have that one already.', 'Same photo, lower price. Move, zoom, or wait for lightning.'] },
   cow: { cd: 40, L: ['That was a cow. Was.', 'Cow, two o’clock. Rising.', 'A cow has left the farm. It did not use the gate.'] },
@@ -39,7 +39,6 @@ const LINES = {
   fence: { cd: 60, L: ['That was a fence. In the past tense.'] }, mailbox: { cd: 40, L: ['That was somebody’s mailbox. And somebody’s mail.'] }, cactus: { cd: 40, L: ['Cactus: one. Truck: also one, but it hurts more.'] },
   crash: { cd: 25, L: ['That was solid. We were not.', 'I had marked that on the map as “avoid.”'] },
   anchor: { cd: 20, L: ['Anchors down. We are now furniture.', 'Anchored. It can come to us.'] }, anchorno: { cd: 6, L: ['Stop first. Anchors at speed are called an accident.'] },
-  job: { cd: 60, L: ['All three contracts done. Overachieving suits you.'] },
   /* on foot */
   outside: { cd: 40, L: ['You are leaving the vehicle. I would like that noted in the log.', 'Fresh air. About ninety miles an hour of it.', 'I will wait here. I am bolted to the dashboard.'] },
   wrecked: { cd: 5, L: ['The truck has stopped being a truck. I am fine, thank you for asking.', 'That was our ride. Past tense.'] },
@@ -81,50 +80,41 @@ function say(t, prio = 1, who = 'DORIS') { sayP = prio; sayT = 1.6 + t.length * 
 
 /* ---------- awards ---------- */
 const AWARDS = {
-  first: ['First Light', 'Sell a photo of a tornado.'], close: ['Personal Space', 'Photograph a tornado from very close.'], shot500: ['Cover Shot', 'Sell one photo for $500.'], k1000: ['Four Figures', 'Earn $1,000 in one hunt.'],
-  jobs3: ['Overachiever', 'Finish all three contracts in one hunt.'], kinds: ['Collector', 'Photograph every kind of tornado.'], ef5: ['Top of the Scale', 'Photograph an EF5.'], bow: ['Postcard', 'Get a tornado and a rainbow into one frame.'],
-  moo: ['Holy Cow', 'Photograph a flying cow.'], cow: ['Wrong Subject', 'Photograph a cow instead of the tornado.'], fly: ['Frequent Flyer', 'Get picked up by a tornado.'], land: ['Any Landing', 'Survive the flight.'],
-  airshot: ['In-Flight Magazine', 'Take a photo while airborne.'], inside: ['Inside Job', 'Take a photo inside the vortex.'], zap: ['Thunderstruck', 'Get struck by lightning.'], night: ['Night Shift', 'Earn $500 on a night hunt.'],
+  first: ['First Light', 'Sell a photo of a tornado.'], close: ['Personal Space', 'Photograph a tornado from very close.'], shot500: ['Cover Shot', 'Sell one photo for $500.'], k1000: ['Four Figures', 'Earn $1,000 from one storm.'],
+  jobs3: ['Overachiever', 'Sell ten photos of one storm.'], kinds: ['Collector', 'Photograph every kind of tornado.'], ef5: ['Top of the Scale', 'Photograph an EF5.'], bow: ['Postcard', 'Get a tornado and a rainbow into one frame.'],
+  moo: ['Holy Cow', 'Photograph a flying cow.'], cow: ['Wrong Subject', 'Photograph a cow. Just a cow.'], fly: ['Frequent Flyer', 'Get picked up by a tornado.'], land: ['Any Landing', 'Survive the flight.'],
+  airshot: ['In-Flight Magazine', 'Take a photo while airborne.'], inside: ['Inside Job', 'Take a photo inside the vortex.'], zap: ['Thunderstruck', 'Get struck by lightning.'], night: ['Night Shift', 'Earn $500 from a storm at night.'],
   probe: ['Peer Reviewed', 'Get a probe inside a tornado.'], probe5: ['Big Data', 'Get five probes inside tornadoes.'], neighbor: ['Good Neighbor', 'Warn ten farms.'], saved: ['Open Floor Plan', 'Save a family whose house is taken.'],
-  scrape: ['It Will Buff Out', 'Get home with the truck below 10%.'], fast: ['What Speed Limit', 'Drive faster than 180 km/h (112 mph).'], km100: ['Long Way Home', 'Drive 100 km (62 miles) in total.'], rank5: ['Household Name', 'Reach the highest rank.'],
+  scrape: ['It Will Buff Out', 'Fix the truck at home when it is below 10%.'], fast: ['What Speed Limit', 'Drive faster than 180 km/h (112 mph).'], km100: ['Long Way Home', 'Drive 100 km (62 miles) in total.'], rank5: ['Household Name', 'Reach the highest rank.'],
   boots: ['Boots on the Ground', 'Sell a photo taken on foot.'], nerves: ['Nerves of Steel', 'Photograph a tornado on foot, from very close.'], cellar: ['Deep Cover', 'Sit out a tornado in a storm cellar.'], swept: ['Carried Away', 'Get swept off your feet by a tornado.'],
-  helper: ['Roadside Assistance', 'Help a driver who broke down.'], rescue: ['Way Out', 'Free a family from a blocked cellar.'], petcow: ['Cow Whisperer', 'Pet five cows.'], pie: ['Pie Chart', 'Eat three slices of pie in one hunt.'],
+  helper: ['Roadside Assistance', 'Help a driver who broke down.'], rescue: ['Way Out', 'Free a family from a blocked cellar.'], petcow: ['Cow Whisperer', 'Pet five cows.'], pie: ['Pie Chart', 'Eat three slices of pie during one storm.'],
   survey: ['Paperwork', 'Survey ten wrecked buildings.'], hailbag: ['Ice Collector', 'Pick up ten hailstones.'], gnomes: ['No Gnome Left Behind', 'Bring all fourteen gnomes home.'], rocket: ['Rocket Science', 'Hit a tornado with a sensor rocket.'],
   balloon: ['Up, Up and Away', 'Release a weather balloon.'], drone: ['Remote Worker', 'Fly the camera drone.'], aerial: ['Eye in the Sky', 'Sell a photo taken by the drone.'], dronein: ['Last Flight', 'Lose a drone inside a tornado.'],
-  selfie: ['Unmanned', 'Sell a photo taken by the tripod.'], scan: ['Radar Love', 'Earn $300 with the radar truck in one hunt.'], eye: ['Come at Me', 'Let an EF3 pass over your anchored vehicle.'], fleet: ['Fleet Manager', 'Own five vehicles.'],
+  selfie: ['Unmanned', 'Sell a photo taken by the tripod.'], scan: ['Radar Love', 'Earn $300 with the radar truck from one storm.'], eye: ['Come at Me', 'Let an EF3 pass over your anchored vehicle.'], fleet: ['Fleet Manager', 'Own five vehicles.'],
   bed: ['Early to Bed', 'Sleep in your own bed.'], camper: ['Room with a View', 'Sleep in a vehicle.'], couch: ['Couch Potato', 'Watch every TV channel.'], catcher: ['Cow Catcher', 'Catch 25 cows in the TV game.'],
-  dog: ['Good Dog', 'Pet Doppler. He insists.'], landlord: ['Landlord', 'Own a home in all three regions.'], cozy: ['Interior Decorator', 'Buy eight pieces of furniture.']
+  dog: ['Good Dog', 'Pet Doppler. He insists.'], landlord: ['Landlord', 'Own a home in all three regions.'], cozy: ['Interior Decorator', 'Buy eight pieces of furniture.'],
+  sights: ['Sightseer', 'Photograph twelve different sights.'], allsights: ['Tourist Board', 'Photograph every sight in all three regions.'], fetch: ['Fetch', 'Throw the ball for Doppler ten times.'], chef: ['Chef de Cuisine', 'Fry an egg without burning it.'], busy: ['Never Bored', 'Use twenty different things in your house.'], dart: ['Bullseye', 'Hit the middle of the dartboard.']
 };
-function award(k) { if (!AWARDS[k] || save.ach[k]) return; save.ach[k] = save.day; save.rep += 40; toast(`Award: ${AWARDS[k][0]}`, 'award'); snd.award(); store(); }
+function award(k) { if (!AWARDS[k] || save.ach[k]) return; save.ach[k] = save.day; gainRep(40); toast(`Award: ${AWARDS[k][0]}`, 'award'); snd.award(); store(); }
 
 /* ---------- album: small photos in their own storage key, the least valuable leave first ---------- */
 let album = [];
 if (hasStore) try { const a = JSON.parse(localStorage.getItem(ALBUM_KEY)); if (Array.isArray(a)) album = a.filter(p => isObj(p) && typeof p.u === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.u) && isFinite(p.v)); } catch (e) { album = []; }
-function keepPhotos(shots, card) {
-  for (const s of shots) album.push({ v: s.v, u: s.u, d: save.day, k: s.kind, e: s.ef, t: s.tags.slice(0, 5), p: card.place, up: s.up ? 1 : 0 }); album.sort((a, b) => b.v - a.v);
-  /* always keep the best photo of every kind */
-  const top = new Set(); for (const k in KINDS) { const p = album.find(a => a.k === k); if (p) top.add(p); } while (album.length > 24) { let i = album.length - 1; while (i > 0 && top.has(album[i])) i--; album.splice(i, 1); }
+/* the four best photos of the storm that is out there right now. Called again and again, so the page may close at any time */
+function fileShots() {
+  const h = hunt; if (!h || !h.unfiled) return; h.unfiled = false; album = album.filter(p => !h.filed.includes(p)); h.filed = h.shots.slice().sort((a, b) => b.v - a.v).slice(0, 4).map(s => ({ v: s.v, u: s.u, d: h.day, k: s.kind, e: s.ef, t: s.tags.slice(0, 5), p: s.place || h.card.place, up: s.up ? 1 : 0 })); album.push(...h.filed); keepAlbum();
+}
+function keepAlbum() {
+  album.sort((a, b) => b.v - a.v); const top = new Set(album.filter(a => a.k === 'sight').slice(0, 6));   // always keep the best photo of every kind, and a few sights
+  for (const k in KINDS) { const p = album.find(a => a.k === k); if (p) top.add(p); } while (album.length > 24) { let i = album.length - 1; while (i > 0 && top.has(album[i])) i--; album.splice(i, 1); }
   if (hasStore) for (;;) try { localStorage.setItem(ALBUM_KEY, JSON.stringify(album)); break; } catch (e) { if (album.length < 2) break; album.pop(); }
 }
-
-/* ---------- end of a hunt. ok: home safely, hp: truck broken, fly: broken by the fall ---------- */
-let result = null, endT = 0;
-function finish(kind) {
-  if (mode === 'end' || !hunt) return; const ok = kind === 'ok'; if (mode === 'vf' || mode === 'drone') { mode = me === P ? 'drive' : 'walk'; hudMode(); } if (kind === 'gone') award('swept'); if (ok) for (const j of hunt.jobs) if (!j.done && JOBS[j.k].done && JOBS[j.k].done()) finishJob(j);
-  const got = ok ? Math.round(hunt.earn) : Math.round(hunt.earn / 2), jobs = hunt.jobs.filter(j => j.done).length, before = rankOf(save.rep), S = save.stats; if (ok) { if (jobs === 3) award('jobs3'); if (got >= 1000) award('k1000'); if (hunt.card.night && got >= 500) award('night'); if (P.hp < 10) award('scrape'); }
-  mode = 'end'; release(); save.money += got; save.pend = 0; const record = got > save.best && S.hunts > 0; save.best = Math.max(save.best, got); S.hunts++; S.earned += got; S.km += hunt.km; if (kind === 'hp' || kind === 'fly') S.wrecks++; if (S.km >= 100) award('km100');
-  const rep = Math.round(got * .32 + jobs * 25 + hunt.warned.size * 8 + hunt.saved * 25 + hunt.probeHits * 30 + hunt.rescued * 40 + hunt.helped * 20 + hunt.surveys * 4); save.rep += rep; const after = rankOf(save.rep); if (after >= RANKS.length - 1) award('rank5');
-  const best = hunt.shots.slice().sort((a, b) => b.v - a.v); keepPhotos(best.slice(0, 4), hunt.card);
-  result = { kind, ok, got, full: Math.round(hunt.earn), jobs, rep, record, before, after, best, card: hunt.card, hunt, hp: Math.max(0, Math.round(P.hp)) }; result.head = headline(result);
-  save.news = { h: result.head[0], s: result.head[1], d: save.day, k: hunt.card.kind, e: efN(), m: got, p: hunt.card.place, ok }; save.rest = 0; evening = true; if (ok) save.day++; save.tut = true; store(); endPose(kind); endT = ok ? 1.0 : 2.4; hudMode(); snd.end(ok); camFirst = true; view = 'end'; orbit = 0; stageLook = 0;
-}
-/* leaving early is allowed once the storm is far enough away */
-const canLeave = () => !P.fly && !foot.fly && (dT() > 250 || tor.g < .25 || tor.ef < .3);
+let result = null;                                                     // the last storm, for the newspaper
 
 /* ---------- garage ---------- */
 const UPS = {
   engine: ['Engine', 'More speed, quicker off the line.', [150, 400, 900]], armor: ['Armor', 'Less damage, and less for the wind to hold on to.', [150, 400, 900]], radar: ['Radar', 'Longer range. Level 1 shows the projected path.', [150, 400, 900]],
-  tires: ['Tires', 'More grip on wet roads and in the fields.', [120, 320, 700]], film: ['Film', 'Four more frames per hunt, each level.', [100, 250, 600]], probe: ['Probes', 'One more probe per hunt, each level.', [150, 350, 800]],
+  tires: ['Tires', 'More grip on wet roads and in the fields.', [120, 320, 700]], film: ['Film', 'Four more frames per storm, each level.', [100, 250, 600]], probe: ['Probes', 'One more probe per storm, each level.', [150, 350, 800]],
   tele: ['70–200 mm lens', 'For people who like tornadoes from a distance.', [900]], wide: ['10–18 mm lens', 'For people who do not.', [600]]
 };
 function buyUp(k) { const l = save.up[k], c = UPS[k][2][l]; if (c === undefined || save.money < c) return false; save.money -= c; save.up[k]++; store(); buildTruck(); snd.buy(); buzz(20); return true; }

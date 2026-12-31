@@ -13,17 +13,10 @@ const fovOf = (c, mm) => 2 * Math.atan((c.up ? 23.5 : 15.67) / 2 / mm * (H / c.h
 
 let vfFrom = 'drive';                                                  // where the camera was raised: drive, walk or drone
 function vfOn() {
-  if ((mode !== 'drive' && mode !== 'walk' && mode !== 'drone') || paused || !hunt) return; if (mode === 'walk' && (foot.fly || foot.shel || foot.busy)) return; if (hunt.film <= 0) { doris('empty', 2); return; }
+  if ((mode !== 'drive' && mode !== 'walk' && mode !== 'drone') || paused || !hunt) return; if (mode === 'walk' && (foot.fly || foot.shel || foot.busy)) return; if (hunt.film <= 0) { doris('empty', 2); toast(ownHere() ? 'No film left. There is more at home' : 'No film left. A gas station has more'); return; }
   vfFrom = mode; mode = 'vf'; release(); vy = bearing(seer()) + (R() - .5) * .3; vp = vfFrom === 'drone' ? .02 : .16; kick = 0; hudMode(); snd.ui('up'); hintT = 0; tut.camera(true);
 }
-function vfOff() { if (mode !== 'vf') return; mode = vfFrom; camFirst = true; hudMode(); snd.ui('down'); tut.camera(false); vfT = performance.now(); }
-/* without film the camera button leads home. Two taps, and not right after the last photo, so that nobody leaves by accident */
-let vfT = 0, homeT = 0;
-const homeBound = () => !!hunt && (hunt.film <= 0 || hunt.told) && (mode === 'drive' || mode === 'walk');   // nothing left to photograph
-function camOrHome(key) {
-  if (!homeBound() || paused) { vfOn(); return; } const now = performance.now(); if (now - vfT < 1200) return;
-  if (!canLeave()) toast(`Get ${fmtDist(250)} away first`); else if (now - homeT < 4000) { homeT = 0; goHome(); } else { homeT = now; toast(`${key === true ? 'Press' : touch ? 'Tap' : 'Click'} again to head home`); }
-}
+function vfOff() { if (mode !== 'vf') return; mode = vfFrom; camFirst = true; hudMode(); snd.ui('down'); tut.camera(false); }
 function aim(dx, dy) { const k = cam.fov * Math.PI / 180 / H; vy += dx * k; vp = clamp(vp + dy * k, -.45, 1.25); }
 function setLens(i) { if (!hasLens(i) || i === lens) return; lens = i; mm = clamp(mm, LENSES[i].a, LENSES[i].b); hudLens(); snd.ui('tick'); }
 
@@ -78,27 +71,25 @@ const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 /* ---------- taking the picture ---------- */
 const MISS = ['Lovely field. No tornado in it.', 'The tornado is the large spinning thing.', 'Art. Unsellable, but art.', 'Weather, but not the right weather.', 'That is mostly sky.'];
+const MISSC = ['Nothing in particular, nicely framed.', 'A picture of air. It is good air.', 'Get closer to something.', 'Nobody pays for grass.'];
 let shotCv = null, prT = 0, fullCv = null;
 /* copy the picture off the screen, pay for it and file it. by: as in evalFrame() */
-function develop(s, { v, tags, L = [] }, c, by) {
+function develop(s, { v, tags, L = [] }, c, by, sc) {
   const src = ren.domElement, sx = src.width / W, sy = src.height / H, up = c.up, cw = up ? 320 : 480, ch = up ? 480 : 320;
   if (!shotCv) shotCv = document.createElement('canvas'); shotCv.width = cw; shotCv.height = ch; const g = shotCv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, c.x * sx, c.y * sy, c.w * sx, c.h * sy, 0, 0, cw, ch);
-  if (v <= 0) return null; hunt.sold++; save.stats.photos++; for (const b of L) hunt.tags[b] = (hunt.tags[b] || 0) + 1;
+  if (v <= 0) return null; if (sc) return keepSight(sc, v, tags, up); hunt.sold++; save.stats.photos++; for (const b of L) hunt.tags[b] = (hunt.tags[b] || 0) + 1;
   if (by !== 'tripod') { const a = Math.atan2(cam.position.x - tor.x, cam.position.z - tor.z); if (!hunt.sides.some(q => abs(wrapA(q - a)) < 1.2)) hunt.sides.push(a); hunt.last = { time, d: s.d, mm: s.mm, a, by: by === 'drone' ? 'drone' : 'me', set: FRESH.filter(b => s[b]) }; }
   save.stats.maxEf = Math.max(save.stats.maxEf, Math.min(5, Math.round(s.ef))); photoAwards(s, v, by);
   const shot = { v, u: shotCv.toDataURL('image/jpeg', .74), tags, d: s.d, ef: Math.min(5, Math.round(s.ef)), kind: s.kind, set: L, fg: s.fg, up };
   if (v > hunt.best) { hunt.best = v; hunt.hero = shot; if (!fullCv) fullCv = document.createElement('canvas'); const w = Math.min(1200, Math.round(c.w * sx)), h = Math.round(w * c.h / c.w); fullCv.width = w; fullCv.height = h; fullCv.getContext('2d').drawImage(src, c.x * sx, c.y * sy, c.w * sx, c.h * sy, 0, 0, w, h); }
-  hunt.shots.push(shot); save.seen[s.kind] = Math.max(save.seen[s.kind] || 0, v); hunt.earn += v; return shot;
+  hunt.shots.push(shot); hunt.unfiled = true; save.seen[s.kind] = Math.max(save.seen[s.kind] || 0, v); pay(v); return shot;
 }
-/* contracts look at every picture, sold or not */
-function jobShots(s, v) { for (const j of hunt.jobs) { const q = JOBS[j.k]; if (!j.done && ((q.any && q.any(s)) || (v > 0 && q.shot && q.shot(s)))) finishJob(j); } }
 function shoot() {
   if (mode !== 'vf' || paused || !hunt || hunt.film <= 0) return; hunt.film--; snd.shutter(); buzz(18); draw();
-  const s = evalFrame(), q = price(s), v = q.v, c = crop(); toastHold = c.up ? c.h < Math.min(W * .38, 190) * 1.5 + 300 : c.w < 2 * Math.min(W * .3, 230) + 260;
-  if (develop(s, q, c, vfFrom)) { if (s.repeat) doris('repeat'); } else { hunt.misses = (hunt.misses || 0) + 1; if (s.cow) award('cow'); }
-  jobShots(s, v);
-  showPrint(shotCv, v, v ? q.tags : [s.cow && !s.vis ? 'A cow. A fine cow.' : tor.g < .22 ? 'No funnel yet. Patience.' : pick(MISS)]); hudNums(); blink(); if (v > 0) snd.cash(); kick = 1;
-  tut.shot(v > 0); if (hunt.film === 3) doris('film3'); if (hunt.film <= 0) { doris('out', 2); clearTimeout(prT); prT = setTimeout(vfOff, 1100); }
+  const s = evalFrame(), c = crop(), sc = s.vis ? null : scenic(s, c), q = sc ? priceSight(sc) : price(s), v = q.v; toastHold = c.up ? c.h < Math.min(W * .38, 190) * 1.5 + 300 : c.w < 2 * Math.min(W * .3, 230) + 260;
+  if (develop(s, q, c, vfFrom, sc)) { if (sc) soldSight(sc); if (s.cow && sc) award('cow'); if (s.repeat) doris('repeat'); } else { hunt.misses = (hunt.misses || 0) + 1; }
+  showPrint(shotCv, v, v ? q.tags : [wx.on && tor.g < .22 ? 'No funnel yet. Patience.' : wx.on ? pick(MISS) : pick(MISSC)]); hudNums(); blink(); if (v > 0) snd.cash(); kick = 1;
+  tut.shot(v > 0 && !sc); if (hunt.film === 3) doris('film3'); if (hunt.film <= 0) { doris('out', 2); clearTimeout(prT); prT = setTimeout(vfOff, 1100); }
 }
 function photoAwards(s, v, by) {
   award('first'); if (s.foot) award('boots'); if (s.sky) award('aerial'); if (by === 'tripod') award('selfie'); if (s.foot && s.d < 90) award('nerves'); if (s.d < 80) award('close'); if (s.flycow) award('moo'); if (s.bow) award('bow'); if (s.inside) award('inside'); if (s.ef >= 4.5) award('ef5'); if (s.air) award('airshot'); if (v >= 500) award('shot500');
@@ -108,23 +99,21 @@ function photoAwards(s, v, by) {
 /* ---------- live hints in the viewfinder ---------- */
 let hintT = 0;
 function hints(dt) {
-  if ((hintT -= dt) > 0) return; hintT = .11; const s = evalFrame(), q = price(s); hudHints(s, q);
+  if ((hintT -= dt) > 0) return; hintT = .11; const s = evalFrame(), sc = s.vis ? null : scenic(s, crop()), q = sc ? priceSight(sc) : price(s); hudHints(s, q);
   /* "go live": keep the tornado in the frame */
   hunt.live = s.vis && !s.block ? hunt.live + .11 : Math.max(0, hunt.live - .05);
 }
 
 /* ---------- camera ---------- */
 const eye = new V3(0, 4, -10), tgt = new V3(); let camFirst = true, look = 0, lookT = 0, lockLook = false, view = 'menu', orbit = 0;
-const HOOD = { pickup: [1.62, 1.05], van: [1.72, 1.72], dune: [1.7, .92], anvil: [1.86, 1.62], comet: [1.26, .95], nomad: [1.76, 2.3], brute: [1.70, 1.62], dish: [2.2, 2.75], titan: [2.62, 2.0] };
 function camera(dt) {
-  const as = W / H, por = as < 1, j = calm ? 0 : shake * .2, jx = (R() - .5) * j, jy = (R() - .5) * j; truck.visible = true; peeps.self = false; if (cage) cage.visible = !(mode === 'drive' && save.set.view === 'hood' && !P.fly); if (mode !== 'vf' && cam.view && cam.view.enabled) cam.clearViewOffset();
-  if (mode === 'menu' || mode === 'end') { peeps.self = !!foot.pose; return stageCamera(dt, as); } if (mode === 'walk' || mode === 'yard') return footCamera(dt, por, jx, jy); if (mode === 'drone') return droneCamera(dt, por); if (mode === 'home') return homeCamera(dt, por);
+  const as = W / H, por = as < 1, j = calm ? 0 : shake * .2, jx = (R() - .5) * j, jy = (R() - .5) * j; truck.visible = true; peeps.self = false; const sit = inPit(), nr = mode === 'home' ? .05 : sit ? .16 : .3; if (cam.near !== nr) cam.near = nr; if (cage) cage.visible = !sit; if (cock && !sit) { cock.visible = false; cutU.value.set(-99, 99); } if (mode !== 'vf' && cam.view && cam.view.enabled) cam.clearViewOffset();
+  if (mode === 'menu' || view === 'garage') { peeps.self = !!foot.pose; return stageCamera(dt, as); } if (mode === 'walk') return footCamera(dt, por, jx, jy); if (mode === 'drone') return droneCamera(dt, por); if (mode === 'home') return homeCamera(dt, por);
   if (mode === 'vf') {
     const P = seer(); truck.visible = vfFrom !== 'drive'; if (vfFrom === 'drone') peeps.self = me === foot; cam.fov = photoFov(); const cs = crop().s; if (cs) cam.setViewOffset(W, H, 0, cs, W, H); else if (cam.view) cam.clearViewOffset(); kick = damp(kick, 0, 9, dt); const p = vp + kick * .012, wob = calm ? 0 : clamp((P.wind || 0) / 30, 0, 1) * .012, ax = vy + sin(time * 9) * wob, ap = p + sin(time * 11.3) * wob, y = P.y + (P === dr ? 0 : P === foot ? (foot.down ? .45 : 1.64) : P.fly ? .6 : 2.7);
     cam.position.set(P.x + jx * .3, y + jy * .3, P.z); cam.up.set(P.fly ? sin(time * 1.1) * .25 : 0, 1, 0); cam.lookAt(P.x + sin(ax) * cos(ap) * 10, y + sin(ap) * 10, P.z + cos(ax) * cos(ap) * 10); cam.up.set(0, 1, 0); camFirst = true;
-  } else if (save.set.view === 'hood' && !P.fly) {
-    const b = HOOD[carId.split(',')[0]] || HOOD.pickup, h = P.h, l = lookNow(dt), fx = sin(h), fz = cos(h); cam.fov = damp(cam.fov, (por ? 74 : 60) + clamp(P.v, 0, 45) * .3, camFirst ? 99 : 4, dt || .016); cam.position.set(P.x + fx * b[1] + jx * .5, P.y + b[0] - sin(P.pit) * b[1] + jy * .5, P.z + fz * b[1]); cam.up.set(-sin(P.rol) * fz, 1, sin(P.rol) * fx); cam.lookAt(cam.position.x + sin(h + l) * 10, cam.position.y + 1.1 - P.pit * 8, cam.position.z + cos(h + l) * 10); cam.up.set(0, 1, 0); camFirst = false;
-  } else {
+  } else if (sit) pitCamera(dt, por, jx, jy);
+  else {
     const v = P.v || 0, l = lookNow(dt), h = P.fly ? bearing(P) : P.h + l, D = P.fly ? 15 : 8.3 + carC.len * .15 + (carC.high || 0); cam.fov = camFirst ? (por ? 70 : 56) : damp(cam.fov, (por ? 70 : 56) + clamp(v, 0, 45) * .3, 4, dt || .016);
     _p.set(P.x - sin(h) * D, P.y + 3.35 + (P.fly ? .05 : (carC.high || 0) * .6), P.z - cos(h) * D); _p.y = Math.max(_p.y, groundAt(_p.x, _p.z) + 1.3); if (!P.fly) dodge(_p);
     if (camFirst) eye.copy(_p); else { eye.x += P.vx * dt * .78; eye.z += P.vz * dt * .78; eye.lerp(_p, 1 - Math.exp(-dt * 9)); }
@@ -155,8 +144,8 @@ function stageCamera(dt, as) {
     /* the vehicle turns slowly in the part of the screen that the sheet leaves free */
     a = h + .72 + (calm ? 0 : orbit * .10) + stageLook; if (por) { D = 13.2; y = 2.6; ty = -3.25; fov = 58; } else { const dock = Math.min(W * .54, 560) / W, tn = Math.tan(20 * Math.PI / 180) * as; fov = 40; D = Math.max(8.4, 4.2 / ((1 - dock) * tn)); y = 2.1; ty = .85; off = D * dock * tn; }
   }
-  else if (view === 'end') { a = h + .6 + orbit * .05; D = 11; y = 3.4; ty = por ? 2 : 2.6; fov = por ? 66 : 48; }
   else { a = h + (por ? 2.86 : 2.72) + (calm ? 0 : sin(orbit * .11) * .10) + stageLook * .5; D = por ? 9.4 : 9.8; y = por ? 1.55 : 1.45; ty = por ? 3.1 : 2.6; fov = por ? 64 : 47; off = por ? .35 : D * .435 * as * .37; }
+  if (mode !== 'menu' && homeObj) a += Math.atan2(P.x - homeObj.x, P.z - homeObj.z) - h - .72 - orbit * .10 + sin(orbit * .2) * .5;   /* at home the camera stays on the side without a house */
   const cx = P.x + sin(a) * D, cz = P.z + cos(a) * D; _p.set(cx, Math.max(P.y + y, groundAt(cx, cz) + .7), cz); if (camFirst) eye.copy(_p); else eye.lerp(_p, 1 - Math.exp(-dt * 3.2)); camFirst = false; stageLook = damp(stageLook, 0, dragId === null ? .5 : 0, dt);
   cam.fov = fov; cam.position.copy(eye); /* side offset leaves room for the text */ const rx = -cos(a), rz = sin(a); cam.lookAt(P.x + rx * off, P.y + ty, P.z + rz * off); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }

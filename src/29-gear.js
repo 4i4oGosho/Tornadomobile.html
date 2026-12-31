@@ -1,9 +1,9 @@
 /* ==================== 29 gear: rockets, drone, balloon, tripod camera, wind mast ==================== */
 /* what the garage sells. The numbers are the prices of the levels */
 const SHOPG = {
-  kit: ['Repair kits', 'One more kit per hunt, each level. Fixes the truck on the spot.', [80, 180, 360]], helmet: ['Helmet', 'Hail becomes percussion. Flying lumber hurts less.', [120]], light: ['Flashlight', 'Night photos from closer than 300 m are no longer too dark.', [150]],
+  kit: ['Repair kits', 'One more kit per storm, each level. Fixes the truck on the spot.', [80, 180, 360]], helmet: ['Helmet', 'Hail becomes percussion. Flying lumber hurts less.', [120]], light: ['Flashlight', 'Night photos from closer than 300 m are no longer too dark.', [150]],
   tripod: ['Tripod camera', 'Leave it in the path. It takes its own photos until the storm objects.', [350]], balloon: ['Weather balloons', 'One per level. The readings pay, and the storm path shows up on the radar.', [180, 420]], mast: ['Wind masts', 'One per level. Paid by the second in strong wind, for as long as it stands.', [300, 650]],
-  rocket: ['Sensor rockets', 'Two per hunt, each level. Science at a safe distance.', [450, 950, 1900]], drone: ['Camera drone', 'Aerial photos pay 30% more. The second one is for after the first one.', [750, 1500]]
+  rocket: ['Sensor rockets', 'Two per storm, each level. Science at a safe distance.', [450, 950, 1900]], drone: ['Camera drone', 'Aerial photos pay 30% more. The second one is for after the first one.', [750, 1500]]
 };
 /* what can be in hand. i: icon on the button, 26 by 20 */
 const GEAR = {
@@ -18,8 +18,8 @@ const owns = k => k === 'probe' || (k === 'rocket' ? save.gear.rocket > 0 || !!c
 const bagNow = () => Object.keys(GEAR).filter(k => owns(k) && (mode !== 'drive' || GEAR[k].car)).map(k => ({ k, t: GEAR[k].t, say: GEAR[k].say, n: GEAR[k].n(), i: GEAR[k].i }));
 const inHand = () => mode === 'drive' ? 'selD' : 'sel';
 function nextGear() { if (!hunt || paused || (mode !== 'drive' && mode !== 'walk')) return; const L = bagNow(), i = L.findIndex(q => q.k === hunt[inHand()]); hunt[inHand()] = L[(i + 1) % L.length].k; snd.ui('tick'); hudProbes(); }
-function useGear() { if (!hunt || paused || (mode !== 'drive' && mode !== 'walk') || me.fly || foot.shel || foot.busy) return; const q = GEAR[hunt[inHand()]] || GEAR.probe; if (q.n() < 1) { toast(`No ${q.t.toLowerCase()} left`); snd.ui('down'); return; } q.use(); hudProbes(); }
-const funnelUp = () => { if (tor.g > .6 && tor.ef > .3) return true; toast(tor.t > tor.born + tor.life ? 'The storm is over' : 'Wait for the funnel'); return false; };
+function useGear() { if (!hunt || paused || (mode !== 'drive' && mode !== 'walk') || me.fly || foot.shel || foot.busy) return; const q = GEAR[hunt[inHand()]] || GEAR.probe; if (!wx.on && q !== GEAR.drone) { toast('No storm to use it on. Yet'); return; } if (q.n() < 1) { toast(`No ${q.t.toLowerCase()} left`); snd.ui('down'); return; } q.use(); hudProbes(); }
+const funnelUp = () => { if (wx.on && tor.g > .6 && tor.ef > .3) return true; toast(tor.t > tor.born + tor.life ? 'The storm is over' : 'Wait for the funnel'); return false; };
 const inFront = m => { const a = me === foot && foot.v < .5 ? foot.yaw : me.h; if (me === foot) foot.h = a; return [me.x + sin(a) * m, me.z + cos(a) * m]; };
 
 Object.assign(THINGS, {
@@ -69,7 +69,7 @@ function tripodShots(raw) {
     if ((q.cool -= raw) > 0 || q.left <= 0 || tor.g < .85 || tor.t < tor.born + 9) continue; const d = hyp(tor.x - q.x, tor.z - q.z), bolt = bolts.some(b => b.t > .2) && d < 420, inside = d < tor.r * .8; if (!(d < 380 && d < q.d * .72) && !(bolt && d < q.d * 1.2) && !(inside && !q.in)) { q.cool = .15; continue; }
     q.cool = 3; q.d = d; q.in = q.in || inside; q.left--; const c = crop(), keep = [cam.position.clone(), cam.quaternion.clone(), cam.fov, truck.visible, peeps.self], mm_ = 20; if (cam.view) cam.clearViewOffset(); if (c.s) cam.setViewOffset(W, H, 0, c.s, W, H); truck.visible = true; if (cage) cage.visible = true; peeps.self = me === foot && !foot.shel; cam.fov = fovOf(c, mm_);
     cam.position.set(q.x, q.y + 1.42, q.z); const b = Math.atan2(tor.x - q.x, tor.z - q.z), up_ = inside ? .7 : clamp(.10 + 26 / d, .1, .42); q.a = b; cam.lookAt(q.x + sin(b) * 10, q.y + 1.42 + up_ * 10, q.z + cos(b) * 10); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); q.hide = true; draw(); q.hide = false;
-    const s = evalFrame('tripod', c, mm_); s.auto = true; const e = price(s), shot = develop(s, e, c, 'tripod'); jobShots(s, e.v); if (shot) { hudNums(); toast(`Tripod photo +${cash(e.v)}`, 'good'); snd.shutter(); }
+    const s = evalFrame('tripod', c, mm_); s.auto = true; const e = price(s), shot = develop(s, e, c, 'tripod'); if (shot) { toast(`Tripod photo +${cash(e.v)}`, 'good'); snd.shutter(); }
     cam.clearViewOffset(); cam.position.copy(keep[0]); cam.quaternion.copy(keep[1]); cam.fov = keep[2]; truck.visible = keep[3]; peeps.self = keep[4]; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); cullDirty = true; return;
   }
 }

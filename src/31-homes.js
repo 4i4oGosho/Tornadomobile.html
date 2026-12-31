@@ -5,7 +5,7 @@ const HOMES = {
   desert: { name: 'Adobe House', price: 6500, region: 'desert', seed: 4, col: '#c98f5f', at: ['adobe', 29, 100], truck: [8.6, 6.5, 0], start: [3.4, 14, -.2], morning: 'morning', text: 'Thick walls, warm nights, one cactus who judges you.' },
   coast: { name: 'Beach House', price: 12000, region: 'coast', seed: 4, col: '#8fb6bd', at: ['stilt', -25, 100], truck: [7.6, 7, 0], start: [1.6, 16.5, .12], morning: 'morning', text: 'On stilts, because the sea has opinions.' }
 };
-let yardOf = '', homeObj = null, evening = false;                      // whose yard the world shows, '' on a hunt; the house itself; the time of day
+let yardOf = '', homeObj = null;                                       // the region whose world is loaded, '' behind the main menu; the house in it
 MOODS.morning = { name: 'Morning', sun: [-.70, .44, .50], sunC: [2.5, 1.95, 1.25], ambU: [.33, .41, .50], ambD: [.17, .15, .11], hzC: [.36, .47, .56], hzW: [1.15, .90, .62], zen: [.22, .40, .66], cloA: [.30, .35, .41], cloB: [.92, .93, .95], core: [.2, .24, .27], exp: .92, night: 0, lamps: 0 };
 MOODS.evening = { name: 'Evening', sun: [-.80, .10, .60], sunC: [1.9, .74, .40], ambU: [.155, .15, .22], ambD: [.07, .055, .06], hzC: [.12, .11, .17], hzW: [1.15, .46, .26], zen: [.13, .15, .30], cloA: [.045, .045, .075], cloB: [.34, .22, .24], core: [.05, .05, .07], exp: 1.12, night: .45, lamps: .7 };
 SKY.morning = ['#4f86b5', '#a9cbdc', '#f6dcae']; SKY.evening = SKY.violet;
@@ -49,7 +49,7 @@ const dog = { x: 0, y: 0, z: 0, h: 0, v: 0, ph: 0, sit: 0, lie: 0, idle: 0, wag:
 /* who: the player. wall(q): pushes the dog out of furniture and houses; room: smaller steps indoors */
 function dogStep(dt, who, indoors, wall) {
   const q = dog, d = hyp(who.x - q.x, who.z - q.z), far = indoors ? 2.3 : 3.6, stop = indoors ? 1.25 : 1.9; let tx = who.x, tz = who.z, go = 0; q.pet = Math.max(0, q.pet - dt); q.wag = Math.max(0, q.wag - dt * .25);
-  if (q.nap && d < 6) { tx = q.nap[0]; tz = q.nap[1]; go = hyp(tx - q.x, tz - q.z) > .22 ? 1.5 : 0; if (!go) { q.lie = damp(q.lie, 1, 4, dt); q.sit = damp(q.sit, 0, 4, dt); } }
+  if (q.nap && d < 6) { tx = q.nap[0]; tz = q.nap[1]; go = hyp(tx - q.x, tz - q.z) > .22 ? q.fast ? 4.4 : 1.5 : 0; if (!go) { q.lie = damp(q.lie, 1, 4, dt); q.sit = damp(q.sit, 0, 4, dt); } }
   else if (q.zoom > 0) { q.zoom -= dt; const a = Math.atan2(q.x - who.x, q.z - who.z) + .55, r = 4.6; tx = who.x + sin(a) * r; tz = who.z + cos(a) * r; go = 6.4; }
   else { if (d > far) q.want = true; else if (d < stop) q.want = false; q.tired = Math.max(0, q.tired - dt); if (q.want && q.pet <= 0 && q.tired <= 0) go = clamp((d - stop * .8) * 2.2, .9, indoors ? 2.6 : 6.2); }
   q.v = damp(q.v, go, go > q.v ? 7 : 12, dt); q.idle = q.v > .25 ? 0 : q.idle + dt; const a = go ? Math.atan2(tx - q.x, tz - q.z) : d > .4 && q.idle < 3 ? Math.atan2(who.x - q.x, who.z - q.z) : q.h; q.h += clamp(wrapA(a - q.h), -7 * dt, 7 * dt);
@@ -70,37 +70,15 @@ function drawDog() {
 /* ---------- the yard ---------- */
 const HI = ['I saw nothing. It was very windy.', 'It is a living. A very still one.', 'Tell the tornado I said no.', 'You have a nice lawn. I would know.', 'We counted. One of us is missing. It is always one.', 'I faced west for eleven years. This is better.', 'Please water the hat.'], MAIL = ['A flyer: “Your roof, back by Friday.” It is not your roof.', 'A postcard from a cow. The stamp is chewed.', 'Your insurance company would like to never hear from you again.', 'A bill for one fence. You own no fence. You did fly past one.', 'A fan letter. It is addressed to the tornado.', 'Coupon: 10% off your next windshield.', 'Nothing. Which, with your job, is good news.'];
 let mailDay = 0;
-const calmDay = () => { applyMood(evening ? 'evening' : HOMES[yardOf || save.home].morning); Object.assign(tor, { x: 9000, z: 9000, vx: 0, vz: 0, ef: 0, max: 0, g: 0, r: 8, rope: 0, wall: 0, t: 99, born: 5, life: 1e9, kind: 'cone', said: {}, core: null }); shapeStorm(0); U.uCore.value.w = 0; U.uRain.value = U.uHail.value = U.uBow.value = U.uFl.value = 0; rainNow = hailNow = 0; wetNow = U.uWet.value = 0; U.uWind.value.set(.7, .7, .32, 0); flash = power = 0; nextL = 1e9; shake = hurtT = 0; for (const b of bolts) { b.t = 0; b.m.visible = false; } };
-function goYard() {
-  const k = save.home, H = HOMES[k]; unfade(); roomOff(); closeSheet(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); tut.stop(); tips.stop(); hush(); release(); hunt = null; staged = ''; paused = false; view = 'chase'; toastQ = []; toastHold = false;
-  clearDebris(); clearProbes(); clearTraffic(); clearGear(); yardOf = k; calmDay(); resetWorld(H.seed, H.region); resetFoot(); me = foot; mode = 'yard'; homeObj = homeAt(k); const o = homeObj;
-  for (let r = 0; r < 13; r += .4) for (let a = 0; a < TAU; a += .4 / (r + .4)) { const [x, z] = placeAt(o, cos(a) * r * 1.25, 8 + sin(a) * r * .9); stampMap(tramp, U.tM.value, x, z, .5, .72); }
-  const [px, pz] = placeAt(o, H.truck[0], H.truck[1]); Object.assign(P, { x: px, z: pz, y: height(px, pz), h: o.a + H.truck[2], vx: 0, vz: 0, v: 0, lat: 0, hp: 100, fly: 0, thrown: 0, vy: 0, gvy: 0, air: false, st: 0, pit: 0, rol: 0, anchor: 0, wind: 0, dead: false, surf: 1 }); I.anchor = false; buildTruck();
-  const [x, z] = placeAt(o, H.start[0], H.start[1]); Object.assign(foot, { x, z, y: height(x, z), h: o.a + Math.PI + H.start[2], yaw: o.a + Math.PI + H.start[2], tilt: .03 }); const [dx, dz] = placeAt(o, H.start[0] + 1.7, H.start[1] - 4.2); Object.assign(dog, { x: dx, z: dz, y: height(dx, dz), h: o.a, v: 0, idle: 2, sit: 1, lie: 0, wag: 1, pet: 0, zoom: 0, nap: null, want: false });
-  world(x, z, true); layGravel(o); objMat.uniforms.uEm.value[1] = evening ? 1.25 : .2; pose(1); U.uLi.value = 0; porchLight(); deedT = 0; deed = null; camFirst = true; hudMode(); snd.calm(); snd.pause(false); last = performance.now(); tips.show('home');
-}
-/* in the evening a lamp burns over the door; it borrows the head lamps, because the truck is parked */
-function porchLight() { if (!evening) { U.uLi.value = 0; return; } const o = homeObj, D = DOORS[o.k], [x, z] = placeAt(o, D[0], D[1] - 2.2); U.uLp.value.set(x, height(x, z) + 4.6, z); U.uLd.value.set(sin(o.a) * .34, -.94, cos(o.a) * .34).normalize(); U.uLi.value = 3.4; }
-/* back to the storms: called whenever a menu or a hunt takes over */
-function leaveHome() { unfade(); roomOff(); yardOf = ''; homeObj = null; if (gravel) gravel.visible = false; objMat.uniforms.uEm.value[1] = EM[1]; foot.pose = ''; dog.nap = null; staged = ''; release(); mode = 'menu'; hunt = null; }
+/* after sunset a lamp burns over the door; it borrows the head lamps while nobody drives */
+function porchLight() { if (dusk < .3 || homeDist() > 55) return; const o = homeObj, D = DOORS[o.k], [x, z] = placeAt(o, D[0], D[1] - 2.2); U.uLp.value.set(x, height(x, z) + 4.6, z); U.uLd.value.set(sin(o.a) * .34, -.94, cos(o.a) * .34).normalize(); U.uLi.value = 3.6 * dusk; }
+/* back behind the main menu */
+function leaveHome() { unfade(); roomOff(); yardOf = ''; homeObj = null; dogHome = false; wx.on = false; wx.gloom = 0; wx.card = null; view = 'chase'; if (gravel) gravel.visible = false; objMat.uniforms.uEm.value[1] = EM[1]; foot.pose = ''; dog.nap = null; staged = ''; release(); mode = 'menu'; hunt = null; }
 const onLawn = q => { walkInto(q.x, q.z, .24, (o, gap, nx, nz, s) => { if (s) return; q.x += nx * (.24 - gap); q.z += nz * (.24 - gap); }); const g = boxGap(q.x, q.z, P.x, P.z, P.h, carC.wheel.x + .2, carC.len); if (g[0] < .28) { q.x += g[1] * (.28 - g[0]); q.z += g[2] * (.28 - g[0]); } q.y = height(q.x, q.z); };
-let smokeH = 0;
-function homeStep(dt) {
-  if (mode === 'home') { roomStep(dt); return; } footStep(dt); deedStep(dt); dogStep(dt, foot, false, onLawn); pose(dt); porchLight();
-  if (yardOf === 'prairie' && (smokeH -= dt) < 0) { smokeH = .22; const [x, z] = placeAt(homeObj, 2.6, -1.4); puff('smoke', x, homeObj.y + 9.9, z, .5 + R() * .3, 1.1 + R() * .5, .4, WHITEV, .8 + R() * .5); }
-}
 const gnomeSpot = i => placeAt(homeObj, (i & 1 ? 1 : -1) * (yardOf === 'prairie' ? 1.7 : 1.5) + DOORS[homeObj.k][0], DOORS[homeObj.k][1] + (yardOf === 'prairie' ? 2.2 : 1.6) + (i >> 1) * 1.15);
-function drawHomeThings() { if (!snapping) drawDog(); if (mode === 'yard' || snapping) save.gnomes.forEach((g, i) => { const [x, z] = gnomeSpot(i); put('gnome', x, height(x, z), z, homeObj.a + (i & 1 ? -.5 : .5), .95 + (g % 3) * .06); }); }
-function homeDeed() {
-  if (mode === 'home') return roomDeed(); const f = foot, o = homeObj; if (!o) return null; let best = null, bd = 1e9; const offer = (d, max, w, label, go) => { if (d < max && d - w < bd) { bd = d - w; best = { label, go }; } }, far = (x, z) => hyp(x - f.x, z - f.z);
-  if (far(o.x, o.z) > 170) return { label: 'Walk home', go: () => fade(goYard) };
-  const D = DOORS[o.k]; offer(far(...placeAt(o, D[0], D[1])), 2.3, 2, 'Go inside', () => { snd.door(); fade(() => goInside()); });
-  if (dog.pet <= 0 && !dog.zoom) offer(far(dog.x, dog.z), 1.45, .3, 'Pet Doppler', () => { face(dog.x, dog.z); petDog(); });
-  for (const q of nearObjs) if (q.of === 'home') { if (q.k === 'mailbox') offer(far(q.x, q.z), 1.7, .4, 'Check the mail', () => { face(q.x, q.z); snd.hit(700, .1, .3); if (mailDay === save.day) say('Empty. You were here a minute ago.', 3, 'MAIL'); else { mailDay = save.day; say(MAIL[save.day % MAIL.length], 3, 'MAIL'); } }); else if (q.k === 'cellar') offer(far(...placeAt(q, 0, 1.4)), 2, .2, 'Check the cellar', () => { snd.cellar(); say(pick(['Twelve jars of peaches and a chair. Ready.', 'Dry, dark, and reachable in nine seconds. I timed you.', 'One spider. He pays no rent.']), 3); }); }
-  save.gnomes.forEach((g, i) => { const [x, z] = gnomeSpot(i); offer(far(x, z), 1.05, 0, 'Say hello', () => { face(x, z); say(HI[g % HI.length], 3, GNOMEN[g].toUpperCase()); }); });
-  if (nearCar(1.5)) { const ahead = (f.x - P.x) * sin(P.h) + (f.z - P.z) * cos(P.h); if (ahead < -.1) offer(0, 1, .8, carC.camper ? 'Step inside' : 'Sleep in it', () => { snd.door(); if (carC.camper) fade(() => goInside('nomad')); else sleepNow('truck'); }); else offer(0, 1, .8, 'Go chasing', () => { release(); openForecast(); }); }
-  return best;
-}
+/* a dog with sense stays inside while a tornado is near */
+const dogOut = () => mode === 'home' || !(wx.on && tor.g > .3 && homeObj && hyp(tor.x - homeObj.x, tor.z - homeObj.z) < 380);
+function drawHomeThings() { if (!snapping && dogOut()) drawDog(); if ((mode !== 'home' || snapping) && ownHere()) save.gnomes.forEach((g, i) => { const [x, z] = gnomeSpot(i); put('gnome', x, height(x, z), z, homeObj.a + (i & 1 ? -.5 : .5), .95 + (g % 3) * .06); }); }
 
 /* ---------- a short blackout between two places ---------- */
 let fadeN = 0, fading = false;

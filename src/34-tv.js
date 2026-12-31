@@ -17,8 +17,8 @@ const tv = (() => {
   /* ---------- channels: each draws a frame and returns the color it throws into the room ---------- */
   const CH = {
     weather: { n: 'Weather', fps: 12, draw(dt) {
-      box_(0, 0, W_, H_, '#15405a'); x.fillStyle = '#1d5878'; for (let i = 0; i < 6; i++) x.fillRect(0, i * 30 + 10, W_, 1); const C = forecast(); box_(104, 26, 208, 124, '#0b2738'); txt('Today’s storms', 114, 44, 16, '#ffd23a', 800);
-      C.forEach((c, i) => { const y = 66 + i * 28, on = Math.floor(t / 4) % 3 === i; if (on) box_(108, y - 15, 200, 26, '#1c6a8a'); funnel(122, y - 11, 18, 14, on ? '#fff' : '#9fc4d4', i); txt(c.place, 138, y + 2, 15, '#fff', 800, 'left', 92); txt(efRange(c), 302, y + 2, 15, '#ffd23a', 800, 'right'); });
+      box_(0, 0, W_, H_, '#15405a'); x.fillStyle = '#1d5878'; for (let i = 0; i < 6; i++) x.fillRect(0, i * 30 + 10, W_, 1); const C = forecast().slice(0, 3); box_(104, 26, 208, 124, '#0b2738'); txt('Today’s storms', 114, 44, 16, '#ffd23a', 800);
+      C.forEach((c, i) => { const y = 66 + i * 28, on = Math.floor(t / 4) % 3 === i; if (on) box_(108, y - 15, 200, 26, '#1c6a8a'); funnel(122, y - 11, 18, 14, on ? '#fff' : '#9fc4d4', i); txt(c.place, 138, y + 2, 15, '#fff', 800, 'left', 96); txt(c.i <= save.done ? 'over' : fmtClock(Math.round(c.h)), 302, y + 2, 15, '#ffd23a', 800, 'right'); });
       talk(118, dt); host(52, 74, 1.25, '#7a4a2a', '#b9b2a4', '#d8a078'); box_(0, 134, 100, 24, '#0b2738'); txt('Dale Gust', 50, 151, 15, '#fff', 800, 'center'); ticker('Wind: yes.  Chance of cows: 30%.  If your barn is reading this, please come home.  Umbrellas are not recommended.', '#ffd23a', '#1a1505'); logo('Downdraft Weather'); return [.35, .75, 1.05];
     } },
     news: { n: 'News', fps: 12, draw(dt) {

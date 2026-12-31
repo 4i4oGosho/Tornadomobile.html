@@ -14,7 +14,7 @@ function applyMood(k) {
   const s = (u, a) => U[u].value.set(...a);
   U.uSunD.value.set(...m.sun).normalize(); const l = hyp(m.sun[0], m.sun[2]); U.uSunH.value.set(m.sun[0] / l, m.sun[2] / l);
   s('uSunC', m.sunC); s('uAmbU', m.ambU); s('uAmbD', m.ambD); s('uHzC', m.hzC); s('uHzW', m.hzW); s('uZen', m.zen); s('uCloA', m.cloA); s('uCloB', m.cloB); s('uCoreC', m.core);
-  U.uExp.value = m.exp; U.uNight.value = m.night;
+  U.uExp.value = m.exp; U.uNight.value = m.night; U.uFair.value = 0;
 }
 /* Fields. w: how common; a, b: ground colours; row: row spacing; tip, root: crop colours; h: height; cover: density;
    head, hs: ear or flower. Index 7 is always the weeds on verges. */

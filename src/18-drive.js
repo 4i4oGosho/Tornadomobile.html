@@ -15,9 +15,9 @@ function laneAt(x, z, h) {
   test(near(u, 200, 0), roadHeadingZ(z), !(c && u < -150)); test(-near(v, 200, 0), roadHeadingX(x), !(c && u < -12)); return best;
 }
 function hurt(n, src) {
-  if (!hunt || mode === 'end' || (P.fly && src !== 'land') || P.hp <= 0) return;
+  if (!hunt || mode === 'menu' || (P.fly && src !== 'land') || P.hp <= 0) return;
   P.hp -= n * ARMOR[save.up.armor] * carC.armor * (P.anchor > .5 ? .3 : 1); if (me !== P) { if (P.hp <= 0) wrecked(); return; } hurtO = Math.max(hurtT > 0 ? hurtO : 0, clamp(.34 + n * .06, 0, .85)); hurtT = Math.max(hurtT, Math.min(.5, .12 + n * .04)); if (n > 2) buzz(Math.min(120, 20 + n * 5)); if (P.hp < 35) doris('low');
-  if (P.hp <= 0) { P.hp = 0; finish(src === 'land' ? 'fly' : 'hp'); }
+  if (P.hp <= 0) { P.hp = 0; breakdown(src); }
 }
 
 /* wind speed at a distance from the tornado, in the units of the driving model */
@@ -46,16 +46,16 @@ function drive(dt) {
   const nx = (tor.x - P.x) / (d || 1), nz = (tor.z - P.z) / (d || 1); let w = 0;
   if (tor.ef > .3 && tor.g > .6 && d < r * 9) {
     w = windAt(d); if (mine) shake = Math.max(shake, clamp(r * 2 / d, 0, .7) * (P.anchor > .5 ? .5 : 1)); const k = Math.max(0, w * WINDK[save.up.armor] * c.wind - (mine ? 0 : 6)) * (P.anchor > .5 ? 0 : 1) * dt; /* the handbrake holds a parked car for a while */ vx += (nx * .8 - nz * .7) * k; vz += (nz * .8 + nx * .7) * k;
-    if (d < r * 2.4) { hurt(dt * 7 * (r * 2.4 - d) / r, 'wind'); if (mine) doris('near'); } if (mode === 'end') return;
+    if (d < r * 2.4) { hurt(dt * 7 * (r * 2.4 - d) / r, 'wind'); if (mine) doris('near'); } if (mine && P.dead) return;
     const holds = P.anchor > .5 && tor.ef < (c.hold || 3.3) + save.up.armor * .65; if (d < r * .9 && mine) hunt.inside = (hunt.inside || 0) + dt;
     if (d < r * 1.05 && tor.ef > .8 && !P.safe && !holds) return lift();
   }
   P.wind = w; if (sf < 0) { const dep = clamp(-.62 - height(P.x, P.z), 0, 4), k = Math.exp(-dt * dep * 1.5); vx *= k; vz *= k; vx += dep * 2.2 * dt; if (dep > .8) hurt(dt * 5, 'water'); if (dep > .35) { doris('water'); const s = hyp(vx, vz); if (R() < dt * Math.min(16, s * 2.2) && s > 1.2) { const e = R() < .5 ? 1.3 : -1.3; puff('splash', P.x + fx * 2.2 + fz * e, -.5, P.z + fz * 2.2 - fx * e, vx * .3 + fz * e * 1.6, 1.4 + R() * Math.min(3, s * .4), vz * .3 - fx * e * 1.6, WHITEV, .5 + Math.min(.5, s * .05)); } } }
-  P.vx = vx; P.vz = vz; P.x += vx * dt; P.z += vz * dt; collide(dt); if (mode === 'end') return;
+  P.vx = vx; P.vz = vz; P.x += vx * dt; P.z += vz * dt; collide(dt); if (mine && P.dead) return;
   /* height: the car follows the ground, but leaves it over sharp crests */
   const gy = height(P.x, P.z); if (!P.air) { P.vy -= 15 * dt; if (P.y + P.vy * dt > gy + .06 && abs(v) > 13) P.air = true; else { P.vy = clamp((gy - P.y) / dt, -6, 6); susV -= clamp((gy - P.y) / dt - (P.gvy || 0), -3, 3) * .16; P.gvy = clamp((gy - P.y) / dt, -6, 6); P.y = gy; } }
   if (P.air) { P.vy -= 15 * dt; P.y += P.vy * dt; P.airT = (P.airT || 0) + dt; if (P.y <= gy) { const hit = -P.vy + (P.gvy || 0) * .5; P.air = false; P.y = gy; P.vy = 0; P.gvy = 0; susV -= clamp(hit, 0, 9) * .5; if (P.airT > .3) { snd.hit(180, .3, clamp(hit / 7, .2, 1.4)); shake = Math.max(shake, clamp(hit / 12, 0, .7)); if (hit > 6.5) hurt((hit - 6) * 2, 'jump'); for (let i = 0; i < 6; i++) wheelPuff(sf, v, 1.6); } P.airT = 0; } }
-  P.v = v; P.lat = lat; const sp = abs(v); if (mine) { hunt.vmax = Math.max(hunt.vmax, v); hunt.km += sp * dt / 1000; }
+  P.v = v; P.lat = lat; const sp = abs(v); if (mine) { hunt.vmax = Math.max(hunt.vmax, v); hunt.km += sp * dt / 1000; save.stats.km += sp * dt / 1000; if (save.stats.km >= 100) award('km100'); }
   /* dust, spray, smoke, tracks through the crop */
   if (sp > 5 && !P.air && (puffT -= dt * (sp * (sf === 2 ? .45 : .8) + skid * 14)) < 0) { puffT = 1; if (sf >= 0 ? sf < 2 || wetNow > .5 || skid > .5 : gy > -.5) wheelPuff(sf, v, 1); }
   if (P.hp < 35 && R() < dt * (P.hp < 15 ? 14 : 7)) puff('smoke', P.x + fx * 2, P.y + 1.2, P.z + fz * 2, P.vx * .5, 1.5, P.vz * .5, SMOKEV);
@@ -79,7 +79,7 @@ function pose(dt, gas = 0, brk = 0, st = 0) {
   P.anchor = damp(P.anchor, I.anchor && abs(v) < 4 ? 1 : 0, 6, dt); if (skirt) skirt.position.y = .32 - P.anchor * .52;
   carEm[7] = brk ? 1 : 0; carEm[3] = brk ? 3.2 : .9; carEm[4] = 1 + (sin(time * 9) > 0 ? 1.6 : 0); const n = U.uNight.value; carEm[2] = 1.6 + n * 1.6;
   blob.position.set(P.x, P.y - (P.air ? P.y - height(P.x, P.z) : 0) + .05, P.z); blob.rotation.set(P.pit, P.h, P.rol); blob.visible = true;
-  const lx = P.x + fx * 2.6, lz = P.z + fz * 2.6; U.uLp.value.set(lx, P.y + .9, lz); U.uLd.value.set(fx * cos(P.pit), -.09 - sin(P.pit), fz * cos(P.pit)).normalize(); U.uLi.value = (MOODS[moodKey].lamps) * 5;
+  const lx = P.x + fx * 2.6, lz = P.z + fz * 2.6; U.uLp.value.set(lx, P.y + .9, lz); U.uLd.value.set(fx * cos(P.pit), -.09 - sin(P.pit), fz * cos(P.pit)).normalize(); U.uLi.value = (mode === 'menu' ? MOODS[moodKey].lamps : lampsK) * 5;
 }
 
 /* ---------- hitting things ---------- */
@@ -98,10 +98,10 @@ function collide() {
       if (t.cow) { if (sp < 4) { P.vx *= .8; P.vz *= .8; continue; } P.vx *= .45; P.vz *= .45; o.x -= px * 5; o.z -= pz * 5; o.a += 1; o.mat = null; matrixOf(o); cullDirty = true; hurt(6, 'cow'); shake = .6; snd.moo(); snd.hit(300, .2, .8); doris('cowhit'); break; }
       if (t.soft || t.pole || t.line || t.siren) {
         if (sp < 1) { P.x -= px * gap; P.z -= pz * gap; break; } smash(o, 2); const k = t.pole || t.siren ? .5 : t.soft === 2 ? .66 : t.line ? .94 : o.k === 'bale' ? .72 : .9; P.vx *= k; P.vz *= k; hurt(t.pole || t.siren ? 8 : t.soft === 2 ? 4 : t.line ? .7 : 1.4, 'soft');
-        shake = Math.max(shake, t.pole ? .8 : t.line ? .2 : .4); susV += .6; snd.hit(t.line ? 1400 : 700, .22, t.pole ? 1.6 : .7); if (o.k === 'mailbox') doris('mailbox'); else if (o.k === 'cactus') doris('cactus'); else if (t.line) doris('fence'); if (mode === 'end') return; break;
+        shake = Math.max(shake, t.pole ? .8 : t.line ? .2 : .4); susV += .6; snd.hit(t.line ? 1400 : 700, .22, t.pole ? 1.6 : .7); if (o.k === 'mailbox') doris('mailbox'); else if (o.k === 'cactus') doris('cactus'); else if (t.line) doris('fence'); break;
       }
       P.x -= px * gap; P.z -= pz * gap; if (vn < 0) { P.vx -= vn * 1.35 * px; P.vz -= vn * 1.35 * pz; if (vn < -4) { hurt((-vn - 3) * 1.25, 'crash'); shake = 1; snd.hit(480, .4, clamp(-vn / 9, .5, 2.4)); snd.glass(-vn); for (let i = 0; i < 7; i++) puff(i % 2 ? 'spark' : 'dust', cx - px, P.y + .8, cz - pz, px * 4 + (R() - .5) * 7, R() * 5, pz * 4 + (R() - .5) * 7, i % 2 ? SPARKV : null); if (vn < -9) doris('crash'); } }
-      if (mode === 'end') return; break;
+      break;
     }
   }
 }
@@ -131,7 +131,7 @@ function flight(dt) {
     const turn = (a, k) => { const n = Math.round(a / TAU) * TAU; return lerp(a, n, smooth(.1, 1, k)); }; P.h += dt * 1.2 * (1 - k); truck.rotation.set(turn(q.rx, k), P.h, turn(q.rz, k));
     if (k >= 1) {
       P.fly = 0; P.thrown = 0; P.vx *= .22; P.vz *= .22; P.y = height(P.x, P.z); P.vy = 0; P.gvy = 0; P.v = 0; P.pit = P.rol = 0; P.safe = 3.5; P.h = Math.atan2(P.vx, P.vz); susV = -3.5; if (mine) shake = 1.2; snd.hit(200, .8, mine ? 2.6 : clamp(260 / hyp(P.x - me.x, P.z - me.z), .2, 2)); snd.glass(20); for (let i = 0; i < 16; i++) puff('dust', P.x + (R() - .5) * 4, P.y + .4, P.z + (R() - .5) * 4, (R() - .5) * 13, 1 + R() * 4, (R() - .5) * 13, null, 2.2);
-      hurt(27 + tor.ef * 5 + R() * 8, 'land'); hudMode(); if (mode === 'end' || !mine) return; doris('land', 3); award('land'); if (mode === 'drive') camFirst = true;
+      hurt(27 + tor.ef * 5 + R() * 8, 'land'); hudMode(); if (P.dead || !mine) return; doris('land', 3); award('land'); if (mode === 'drive') camFirst = true;
     }
   }
   truck.position.set(P.x, P.y, P.z); if (truck.body) { truck.body.rotation.set(0, 0, 0); truck.body.position.y = truck.body.lift; } blob.visible = false; for (const w of wheels) w.m.rotation.x += dt * 9; P.wind = 30; P.v = hyp(P.vx, P.vz);
