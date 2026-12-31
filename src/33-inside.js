@@ -163,7 +163,7 @@ const DREAMS = ['You dreamed of a road without corners. Then it turned out to be
 const REST = { bed: .12, bed2: .20, camper: .08, truck: .04 };
 let nightCard = null;
 function sleepNow(k) {
-  if (fading) return; const q = k === 'bed' && save.furn.includes('bed2') ? 'bed2' : k, where = mode, id = room.id; snd.snore(); hush(); tv.off();
+  if (fading) return; const q = k === 'bed' && save.furn.includes('bed2') ? 'bed2' : k, where = mode; snd.snore(); hush(); tv.off();
   fade(() => {
     save.day++; save.rest = Math.max(save.rest, REST[q]); save.stats.slept++; evening = false; const siren = where !== 'menu' && save.day > 3 && hash2(save.day, 41, save.stats.slept) < .17; nightCard = null; if (siren) { const c = forecast()[save.day % 3]; nightCard = { ...c, night: true, mood: 'night', bow: false, pay: Math.round(c.pay * 30) / 20 }; } store();
     if (where === 'menu') menu(); else if (where === 'yard') goYard(); else { calmDay(); snapWindows(); roomLight(); if (!save.furn.includes('dogbed')) dog.idle = 9; camFirst = true; hudMode(); } if (k === 'bed') award('bed'); else award('camper');
