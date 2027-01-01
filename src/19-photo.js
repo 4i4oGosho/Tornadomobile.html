@@ -106,8 +106,8 @@ function hints(dt) {
 
 /* ---------- camera ---------- */
 const eye = new V3(0, 4, -10), tgt = new V3(); let camFirst = true, look = 0, lookT = 0, lockLook = false, view = 'menu', orbit = 0;
-function aim_(dt) {
-  const as = W / H, por = as < 1, j = calm ? 0 : shake * .2, jx = (R() - .5) * j, jy = (R() - .5) * j; truck.visible = true; peeps.self = false; const sit = inPit(), nr = mode === 'home' ? .05 : sit ? .16 : .3; if (cam.near !== nr) cam.near = nr; if (cage) cage.visible = !sit; if (cock && !sit) { cock.visible = false; cutU.value.set(-99, 99); } if (mode !== 'vf' && cam.view && cam.view.enabled) cam.clearViewOffset();
+function camera(dt) {
+  const as = W / H, por = as < 1, j = calm ? 0 : shake * .2, jx = (R() - .5) * j, jy = (R() - .5) * j; truck.visible = true; peeps.self = false; const sit = inPit(), nr = mode === 'home' ? .05 : sit ? .16 : me === foot && doorFar(foot) < .3 ? .1 : .3; if (cam.near !== nr) cam.near = nr; if (cage) cage.visible = !sit; if (cock && !sit) { cock.visible = false; cutU.value.set(-99, 99); } if (mode !== 'vf' && cam.view && cam.view.enabled) cam.clearViewOffset();
   if (mode === 'menu' || view === 'garage') { peeps.self = !!foot.pose; return stageCamera(dt, as); } if (mode === 'walk') return footCamera(dt, por, jx, jy); if (mode === 'drone') return droneCamera(dt, por); if (mode === 'home') return homeCamera(dt, por);
   if (mode === 'vf') {
     const P = seer(); truck.visible = vfFrom !== 'drive'; if (vfFrom === 'drone') peeps.self = me === foot; cam.fov = photoFov(); const cs = crop().s; if (cs) cam.setViewOffset(W, H, 0, cs, W, H); else if (cam.view) cam.clearViewOffset(); kick = damp(kick, 0, 9, dt); const p = vp + kick * .012, wob = calm ? 0 : clamp((P.wind || 0) / 30, 0, 1) * .012, ax = vy + sin(time * 9) * wob, ap = p + sin(time * 11.3) * wob, y = P.y + (P === dr ? 0 : P === foot ? (foot.down ? .45 : 1.64) : P.fly ? .6 : 2.7);

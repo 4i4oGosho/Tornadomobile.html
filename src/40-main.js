@@ -3,13 +3,13 @@ function step(dt) {
   if (mode === 'menu') menuStep(dt);
   else {
     worldStep(dt); hunt.t += dt; probesStep(dt); gearStep(dt);
-    if (mode === 'home') { roomStep(dt); if (P.fly) drive(dt); }
+    if (mode === 'home') { roomStep(dt); if (ajar() > 0) { farmStep(dt); folkStep(dt); signalStep(dt); trafficStep(dt); rigStep(dt); } if (P.fly) drive(dt); }
     else {
       farmStep(dt); folkStep(dt); signalStep(dt); trafficStep(dt); drive(dt); if (me === foot && mode !== 'home') { footStep(dt); deedStep(dt); }
       rigStep(dt); torch(); yardStep(dt); if (P.v > 50) award('fast');
     }
   }
-  debrisStep(dt); partsStep(dt); lightningStep(dt); shake = Math.max(0, shake - dt * 1.5); if (mode !== 'home') { const S = seer(); world(S.x, S.z); } if (lapse) lapseStep(dt); if (gate) gateStep(dt);
+  debrisStep(dt); partsStep(dt); lightningStep(dt); shake = Math.max(0, shake - dt * 1.5); if (mode !== 'home') { const S = seer(); world(S.x, S.z); } else if (ajar() > 0) world(foot.x, foot.z); doorStep(dt); if (lapse) lapseStep(dt);
 }
 
 /* ---------- frame loop ---------- */
@@ -50,12 +50,12 @@ function init() {
   const f = new T3.DataTexture(new Uint8Array(FN * FN * 4), FN, FN, T3.RGBAFormat); f.wrapS = f.wrapT = T3.RepeatWrapping; f.magFilter = f.minFilter = T3.NearestFilter; U.tF.value = f; U.tS.value = makeMap(256); U.tM.value = makeMap(256);
   ren = new T3.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' }); ren.info.autoReset = false; if (!ren.capabilities.isWebGL2) throw new Error('WebGL2 is missing');
   scene = new T3.Scene(); cam = new T3.PerspectiveCamera(60, 1, .3, 4000); objMat = objMaterial(); depthMat = depthMaterial();
-  makePost(); bakeAll(); makeSky(); makeWallCloud(); rainMesh = makeRain(1500); hailMesh = makeHail(420); makeBolts(); makeGround(); makeTornado(); makeWires(); makeTruck(); makeParticles(); makeDebris(); makeTraffic(); makePeople(); makeLeaf();
+  makePost(); bakeAll(); makeSky(); makeWallCloud(); rainMesh = makeRain(1500); hailMesh = makeHail(420); makeBolts(); makeGround(); makeTornado(); makeWires(); makeTruck(); makeParticles(); makeDebris(); makeTraffic(); makePeople(); makeDoors();
   setTier(save.set.quality === 'auto' ? autoTier() : +save.set.quality);
   if (save.pend > 0) { save.money += save.pend; save.stats.earned += save.pend; save.pend = 0; store(); }
   bindInput(); addEventListener('resize', resized);
   $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; bank(); if (inHunt() || atHome()) pauseOn(); setTimeout(() => { if (lost) fail('The graphics chip took a break. Reload the page. Your money is safe.'); }, 6000); });
-  $('gl').addEventListener('webglcontextrestored', () => { lost = false; $('loading').hidden = true; bakeAll(); setTier(tier); cullDirty = true; if (room.id) snapWindows(); });
+  $('gl').addEventListener('webglcontextrestored', () => { lost = false; $('loading').hidden = true; bakeAll(); setTier(tier); cullDirty = true; if (mode === 'home') snapWindows(); });
 }
 const why = e => /webgl/i.test(String(e && e.message)) || !ren ? 'This browser cannot draw the storm, because 3D graphics (WebGL 2) are switched off or missing. A current version of Chrome, Safari or Firefox will do.' : 'The game could not start. Please reload the page.';
 async function boot() {

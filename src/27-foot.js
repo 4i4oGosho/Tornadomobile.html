@@ -17,13 +17,22 @@ function boxGap(x, z, bx, bz, a, hx, hz) {
 }
 /* what somebody on foot bumps into. feet: outline for walkers, [x, z, half width, half length] in object coordinates */
 TYPES.gas.feet = [[0, -7, 4.1, 2.8], [3, .5, .5, 1.1], [-3, .5, .5, 1.1]];
-TYPES.stilt.feet = [-3, 0, 3].flatMap(x => [-3, 0, 3].map(z => [x, z, .18, .18]));
-function walkInto(x, z, r, f) {
+/* with a fifth and a sixth number: from which height to which. Who walks on a deck does not bump into the posts under it */
+TYPES.stilt.feet = [...[-3, 0, 3].flatMap(x => [-3, 0, 3].map(z => [x, z, .18, .18, -2, 3])), [0, -.4, 3.4, 3.3, 3.2, 8], [-3.45, 4.95, .30, .06, 3, 4.3], [.82, 4.95, 2.84, .06, 3, 4.3], [3.65, 3.85, .05, 1.1, 3, 4.3], [-3.65, 3.85, .05, 1.1, 3, 4.3], [-3.22, 6.9, .05, 1.85, -1, 4.3], [-1.98, 6.9, .05, 1.85, -1, 4.3], [-2.6, 7.2, .55, .06, -1, 1.0]]; TYPES.stilt.reach = 5.4;
+TYPES.house.feet = [[0, 0, 4.72, 3.72, -1, 9], ...[-4.4, -1.6, 1.6, 4.4].map(x => [x, 5.7, .09, .09, 0, 3]), ...[-3, 3].map(x => [x, 5.7, 1.4, .04, 0, 1.25])];
+/* what somebody can stand on: [x, z, half width, half length, height at the far end, height at the near end] */
+TYPES.house.floors = [[0, 4.7, 4.7, 1.2, .45], [0, 6.15, 1.3, .25, .22]]; TYPES.adobe.floors = [[.6, 4.35, .95, .85, .07]]; TYPES.stilt.floors = [[0, .6, 3.7, 4.5, 3.25], [-2.6, 6.9, .6, 1.8, 3.25, -.05]];
+function floorAt(x, z, y) {
+  let h = Math.max(height(x, z), -1.6); for (const o of nearObjs) { const t = TYPES[o.k]; if (!t.floors || gone.has(o.id) || abs(o.x - x) > 11 || abs(o.z - z) > 11) continue; const [u, v] = inFrame(o, x, z); for (const [cx, cz, hx, hz, a, b = a] of t.floors) if (abs(u - cx) <= hx && abs(v - cz) <= hz) { const e = o.y + lerp(a, b, (v - cz + hz) / hz / 2); if (e > h && e <= y + .62) h = e; } }
+  const d = doors.van; if (d.O && d.k > .5) { const [u, v] = inFrame(d.O, x, z); if (abs(u) < .42 && v < .95 && v > -.5) h = Math.max(h, lerp(d.O.y, h, clamp(v / .95, 0, 1))); } return h;
+}
+/* y: how high the feet are, where it matters */
+function walkInto(x, z, r, f, y) {
   for (const o of nearObjs) {
-    const t = TYPES[o.k]; if (t.water || gone.has(o.id)) continue; const dx = x - o.x, dz = z - o.z, far = (t.box ? hyp(t.box[0], t.box[1] + abs(t.off || 0)) : t.line ? 5.2 : t.rad ? t.r * 1.45 : t.r) * o.s + r + .2; if (dx * dx + dz * dz > far * far) continue;
+    const t = TYPES[o.k]; if (t.water || gone.has(o.id)) continue; const dx = x - o.x, dz = z - o.z, far = (t.box ? hyp(t.box[0], t.box[1] + abs(t.off || 0)) : t.line ? 5.2 : t.rad ? t.r * 1.45 : t.r) * o.s + r + .2 + (t.reach || 0); if (dx * dx + dz * dz > far * far) continue;
     if (t.line) { const s = sin(o.a), c = cos(o.a); if (abs(dx * s + dz * c) < 5.1) f(o, abs(dx * c - dz * s), 0, 0, 'line'); continue; }
     if (o.k === 'bush' || o.k === 'sage') { f(o, 0, 0, 0, 'bush'); continue; }
-    if (t.feet) { for (const [bx, bz, hx, hz] of t.feet) { const [X, Z] = placeAt(o, bx * o.s, bz * o.s), g = boxGap(x, z, X, Z, o.a, hx * o.s, hz * o.s); if (g[0] < r) f(o, g[0], g[1], g[2]); } continue; }
+    if (t.feet) { const e = y === undefined ? .3 : y - o.y; for (const [bx, bz, hx, hz, lo = -9, hi = 99] of t.feet) { if (e + .35 >= hi || e + 1.8 <= lo) continue; const [X, Z] = placeAt(o, bx * o.s, bz * o.s), g = boxGap(x, z, X, Z, o.a, hx * o.s, hz * o.s); if (g[0] < r) f(o, g[0], g[1], g[2]); } continue; }
     if (t.box) { const [X, Z] = placeAt(o, 0, (t.off || 0) * o.s), g = boxGap(x, z, X, Z, o.a, t.box[0] * o.s, t.box[1] * o.s); if (g[0] < r) f(o, g[0], g[1], g[2]); continue; }
     const l = hyp(dx, dz) || .01, ca = cos(o.a), sa = sin(o.a), rr = t.rad ? t.rad(Math.atan2(dx * sa + dz * ca, dx * ca - dz * sa)) * o.s : t.sign ? Math.min(t.r, .5) : t.r * (t.tree || t.hard ? o.s : 1); if (l - rr < r) f(o, l - rr, dx / l, dz / l);
   }
@@ -74,15 +83,15 @@ function footStep(dt) {
   if (w > 4) { const nx = (tor.x - f.x) / (d || 1), nz = (tor.z - f.z) / (d || 1), k = (w - 4) * .30 * flat * (f.busy ? .5 : 1); wx += (nx * .8 - nz * .7) * k; wz += (nz * .8 + nx * .7) * k; if (me === f) shake = Math.max(shake, clamp(tor.r * 1.6 / d, 0, .55)); }
   f.vx = damp(f.vx, wx, go > .1 ? 11 : 14, dt); f.vz = damp(f.vz, wz, go > .1 ? 11 : 14, dt); f.x += f.vx * dt; f.z += f.vz * dt; f.slow = 1; let hop = 0;
   /* walls, trees, vehicles */
-  walkInto(f.x, f.z, .36, (o, gap, nx, nz, soft_) => { if (soft_ === 'line') { if (gap < .8) { f.slow = .5; hop = Math.max(hop, .62 * (1 - gap / .8)); } return; } if (soft_) { f.slow = Math.min(f.slow, .6); return; } const k = .36 - gap; f.x += nx * k; f.z += nz * k; });
-  if (!P.fly) { const g = boxGap(f.x, f.z, P.x, P.z, P.h, carC.wheel.x + .22, carC.len); if (g[0] < .36) { f.x += g[1] * (.36 - g[0]); f.z += g[2] * (.36 - g[0]); } }
+  const way = mode === 'walk' ? throat(f, .36, 'out') : null; if (!way) walkInto(f.x, f.z, .36, (o, gap, nx, nz, soft_) => { if (soft_ === 'line') { if (gap < .8) { f.slow = .5; hop = Math.max(hop, .62 * (1 - gap / .8)); } return; } if (soft_) { f.slow = Math.min(f.slow, .6); return; } const k = .36 - gap; f.x += nx * k; f.z += nz * k; }, f.y); if (mode === 'walk') { offLeaf(f, .3, 'out'); funnel(f, 'out', dt); }
+  if (!P.fly && !way) { const g = boxGap(f.x, f.z, P.x, P.z, P.h, carC.wheel.x + .22, carC.len); if (g[0] < .36) { f.x += g[1] * (.36 - g[0]); f.z += g[2] * (.36 - g[0]); } }
   for (const q of cars) { if (abs(q.x - f.x) > 8 || abs(q.z - f.z) > 8) continue; const g = boxGap(f.x, f.z, q.x, q.z, q.h, .98, CARLEN[q.k]); if (g[0] < .36) { const v = q.v; f.x += g[1] * (.4 - g[0]); f.z += g[2] * (.4 - g[0]); if (v > 3 && f.hitT < 4.4) { harm(6 + v * 2.2, 'car'); snd.hit(500, .3, 1.2); doris('runover', 2); q.v *= .3; } } }
   if (deep > 1.05) { f.x -= f.vx * dt * 1.2; f.z -= f.vz * dt * 1.2; if (height(f.x, f.z) < -1.75) { const a = roadHeadingZ(f.z) - Math.PI / 2; f.x += sin(a + Math.PI) * dt * 3; f.z += cos(a + Math.PI) * dt * 3; } }
-  const gy = Math.max(height(f.x, f.z), -1.6) + hop; f.y = damp(f.y, gy, 16, dt); f.v = hyp(f.vx, f.vz); if (hunt) hunt.walked += f.v * dt; save.stats.walked += f.v * dt / 1000;
+  const fl = floorAt(f.x, f.z, f.y), deck = fl > height(f.x, f.z) + .03, gy = fl + hop; if (deck && fl > f.y + .04) f.slow = Math.min(f.slow, .62); f.y = damp(f.y, gy, 16, dt); f.v = hyp(f.vx, f.vz); if (hunt) hunt.walked += f.v * dt; save.stats.walked += f.v * dt / 1000;
   if (go > .3) f.h += clamp(wrapA(Math.atan2(wx, wz) - f.h), -11 * dt, 11 * dt); else if (mode === 'vf' && vfFrom === 'walk') f.h += clamp(wrapA(vy - f.h), -8 * dt, 8 * dt);
   /* steps you can hear, and a trail through the crop */
-  const ph0 = f.ph; f.ph += f.v * dt * lerp(1.9, 3.2, f.low) / (.8 + .06 * f.v); if (f.v > .5 && Math.floor(f.ph / Math.PI) !== Math.floor(ph0 / Math.PI)) { const sf = surfaceAt(f.x, f.z); snd.step(deep > .05 ? -1 : sf, f.v); if (deep > .05) puff('splash', f.x, -.55, f.z, 0, 1.4, 0, WHITEV, .5); else if (sf < 2 && wetNow < .5 && f.v > 3) puff('dust', f.x, f.y + .06, f.z, 0, .4, 0, sf === 1 ? U.uDirt.value : null, .35); }
-  if (storm_ && f.v > .4 && (stampF -= f.v * dt) < 0) { stampF = .4; if (surfaceAt(f.x, f.z) === 0) stampMap(tramp, U.tM.value, f.x, f.z, lerp(.38, .7, f.low), .8); }
+  const ph0 = f.ph; f.ph += f.v * dt * lerp(1.9, 3.2, f.low) / (.8 + .06 * f.v); if (f.v > .5 && Math.floor(f.ph / Math.PI) !== Math.floor(ph0 / Math.PI)) { const sf = deck ? 2 : surfaceAt(f.x, f.z); snd.step(deep > .05 ? -1 : sf, f.v); if (deep > .05) puff('splash', f.x, -.55, f.z, 0, 1.4, 0, WHITEV, .5); else if (sf < 2 && wetNow < .5 && f.v > 3) puff('dust', f.x, f.y + .06, f.z, 0, .4, 0, sf === 1 ? U.uDirt.value : null, .35); }
+  if (storm_ && f.v > .4 && (stampF -= f.v * dt) < 0) { stampF = .4; if (!deck && surfaceAt(f.x, f.z) === 0) stampMap(tramp, U.tM.value, f.x, f.z, lerp(.38, .7, f.low), .8); }
   if (w > 15.5 && !f.down && R() < dt * (w - 13) * .3) { f.down = f.autoUp = true; harm(3, 'fall'); snd.hit(260, .2, .7); doris('knocked', 2); hudDuck(); } if (w > 8 && !f.down) tips.show('duck');
   if (d < tor.r * 2.4 && w > 0) { harm(dt * 9 * (tor.r * 2.4 - d) / tor.r * lerp(1, .45, f.low), 'wind'); doris('nearfoot'); }
   if (d < tor.r * 1.02 && tor.ef > .8 && tor.g > .6 && !fading && !(f.low > .8 && tor.ef < 1.7)) { if (mode === 'vf' || mode === 'drone') leaveCam(); f.fly = .01; f.spin = 0; f.busy = null; f.down = false; snd.whoosh(); shake = 1; buzz([60, 40, 120]); doris('taken', 3); hudMode(); }
@@ -103,7 +112,7 @@ PROPS.cellar = () => mk([[prof([[-1.45, -.4], [1.45, -.4], [1.45, .34], [-1.45, 
   ...[1, -1].flatMap(s => [[cbox(.96, .07, 2.55, .02), '#8a3a26', [s * .5, .73, 0], [.2227, 0, 0], { g: .25 }], ...[-.8, 0, .8].map(z => [box(.9, .03, .1), '#6e2d1d', [s * .5, .775 - z * .2265, z], [.2227, 0, 0]]), [cyl(.022, .022, .3, 6), CHROME, [s * .14, .69, .62], [Math.PI / 2 + .2227, 0, 0], CR], ...[-.9, .9].map(z => [cbox(.16, .05, .1, .015), '#2f3637', [s * .93, .78 - z * .2265, z], [.2227, 0, 0], { g: .4 }])]),
   [cyl(.06, .06, 1.1, 8), '#8d9694', [.8, 1.1, -1.7]], [cyl(.11, .11, .1, 8), '#6c7675', [.8, 1.68, -1.7]], [box(.05, 1.5, .05), WHITE, [-1.32, .75, 1.35]], [cbox(.62, .34, .04, .01), '#e2b52b', [-1.32, 1.42, 1.38]], [box(.40, .05, .05), '#1a1a16', [-1.32, 1.47, 1.385]], [box(.26, .05, .05), '#1a1a16', [-1.32, 1.37, 1.385]]], { aoH: 1.2 });
 /* where a cellar fits next to each kind of house */
-const CELLAR = { house: [[9.6, -3], [-9.6, 1], [0, -11]], ranch: [[-10, .5], [2, -8.5]], adobe: [[7.8, .5], [-7.8, .5]], trailer: [[-7.8, .4], [0, -6]] }, DOORS = { house: [0, 6.6], ranch: [-.6, 4.4], adobe: [.6, 4.8], trailer: [1.6, 3.4], diner: [0, 4.1], stilt: [-2.6, 8.2] };
+const CELLAR = { house: [[9.6, -3], [-9.6, 1], [0, -11]], ranch: [[-10, .5], [2, -8.5]], adobe: [[7.8, .5], [-7.8, .5]], trailer: [[-7.8, .4], [0, -6]] }, DOORS = { house: [0, 6.6], ranch: [-.6, 4.4], adobe: [.6, 4.8], trailer: [1.6, 3.4], diner: [0, 4.1], stilt: [-2.6, 9.2] };
 function addCellars(c, add) {
   for (const o of c.slice()) {
     const L = o.farm && CELLAR[o.k]; if (!L) continue;
@@ -119,7 +128,7 @@ function shelterStep(dt, d) {
 
 /* ---------- people of the farms ---------- */
 const FARMERS = [['#7a3b2e', 'cowboy'], ['#3f5f7a', 'cap'], ['#7c6a3a', ''], ['#4d6b45', 'beanie']];
-function newFolk(o) { const i = R() * FARMERS.length | 0; const q = { ph: R() * 6, sp: 0, act: '', low: 0, s: .94 + R() * .1, seed: R() * 9, turn: 0, nod: 0, jacket: linOf(FARMERS[i][0]), hat: FARMERS[i][1], hatc: linOf('#5a3b28'), skin: linOf(pick(SKINS)), pants: linOf(pick(PANTS)), h: 0, ...o }; q.y = q.g = height(q.x, q.z); folk.push(q); return q; }
+function newFolk(o) { const i = R() * FARMERS.length | 0; const q = { ph: R() * 6, sp: 0, act: '', low: 0, s: .94 + R() * .1, seed: R() * 9, turn: 0, nod: 0, jacket: linOf(FARMERS[i][0]), hat: FARMERS[i][1], hatc: linOf('#5a3b28'), skin: linOf(pick(SKINS)), pants: linOf(pick(PANTS)), h: 0, ...o }; q.y = q.g = floorAt(q.x, q.z, o.y === undefined ? -9 : o.y); folk.push(q); return q; }
 /* the family runs from the front door to the cellar */
 function evacuate(o) {
   const q = cellarOf(o), D = DOORS[o.k]; if (!D) return; const n = 2 + (R() * 2 | 0);
@@ -137,7 +146,7 @@ function folkStep(dt) {
   for (let i = folk.length - 1; i >= 0; i--) {
     const q = folk[i]; if (q.wait > 0) { q.wait -= dt; continue; } q.t = (q.t || 0) + dt; const dt0 = hunt ? hyp(q.x - tor.x, q.z - tor.z) : 1e9; let want = 0;
     if (q.path && q.path.length) { const [tx, tz] = q.path[0], l = hyp(tx - q.x, tz - q.z); if (l < .7) { q.path.shift(); if (!q.path.length) { if (q.then) q.then(q); if (q.job === 'run') { folk.splice(i, 1); continue; } } } else { want = q.vmax || 3; q.h += clamp(wrapA(Math.atan2(tx - q.x, tz - q.z) - q.h), -9 * dt, 9 * dt); } }
-    q.sp = damp(q.sp, want, 7, dt); if (q.sp > .05) { q.x += sin(q.h) * q.sp * dt; q.z += cos(q.h) * q.sp * dt; q.ph += q.sp * dt * 1.9 / (.8 + .06 * q.sp); } q.y = q.g = height(q.x, q.z);
+    q.sp = damp(q.sp, want, 7, dt); if (q.sp > .05) { q.x += sin(q.h) * q.sp * dt; q.z += cos(q.h) * q.sp * dt; q.ph += q.sp * dt * 1.9 / (.8 + .06 * q.sp); } q.y = q.g = damp(q.y, floorAt(q.x, q.z, q.y), 14, dt);
     if (q.life !== undefined && (q.life -= dt) < 0) { folk.splice(i, 1); continue; }
     if (q.think) { q.think(q, dt, dt0); if (q.out) { folk.splice(i, 1); continue; } }
     if (hyp(q.x - me.x, q.z - me.z) > 700) folk.splice(i, 1);
@@ -154,9 +163,9 @@ function footCamera(dt, por, jx, jy) {
   }
   if (f.lock > 0) { f.lock -= K; f.yaw += wrapA(bearing(f) - f.yaw) * (1 - Math.exp(-K * 6)); f.tilt = damp(f.tilt, .12, 4, K); }
   else if (dragId === null && f.v > 1.2 && !f.fly && (time - f.dragT > 1.1)) { const w = wrapA(f.h - f.yaw); if (abs(w) < 2.3) f.yaw += clamp(w, -1, 1) * K * .8; }
-  const a = f.yaw, p = f.fly ? -.12 : f.tilt, sx = sin(a), cz = cos(a), up = lerp(1.62, .62, f.low); cam.fov = damp(cam.fov, por ? 66 : 53, camFirst ? 99 : 6, K); peeps.self = !first;
+  const a = f.yaw, p = f.fly ? -.12 : f.tilt, sx = sin(a), cz = cos(a), up = lerp(1.62, .62, f.low) + (f.dy || 0) - stoop('out', f); f.dy = (f.dy || 0) * Math.exp(-K * 5); cam.fov = damp(cam.fov, por ? 66 : 53, camFirst ? 99 : 6, K); peeps.self = !first;
   if (first) { const b = calm ? 0 : abs(sin(f.ph)) * .035 * clamp(f.v / 5, 0, 1); cam.position.set(f.x + jx * .4, f.y + up + b + jy * .4, f.z); cam.lookAt(cam.position.x + sx * cos(p) * 9, cam.position.y + sin(p) * 9, cam.position.z + cz * cos(p) * 9); camFirst = false; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return; }
-  const D = f.fly ? 9 : por ? 4.3 : 3.7, side = f.fly ? 0 : por ? .28 : .5; _o.set(f.x - cz * side, f.y + up + .12, f.z + sx * side); _p.set(_o.x - sx * cos(p) * D, _o.y + .22 - sin(p) * D, _o.z - cz * cos(p) * D); _p.y = Math.max(_p.y, groundAt(_p.x, _p.z) + .38); if (camFirst) arm = 1; if (!f.fly) dodge(_p, _o.x, _o.y, _o.z, .12);
+  const D = f.fly ? 9 : por ? 4.3 : 3.7, side = f.fly ? 0 : por ? .28 : .5; _o.set(f.x - cz * side, f.y + up + .12, f.z + sx * side); _p.set(_o.x - sx * cos(p) * D, _o.y + .22 - sin(p) * D, _o.z - cz * cos(p) * D); _p.y = Math.max(_p.y, groundAt(_p.x, _p.z) + .38); if (camFirst) arm = 1; if (!f.fly) { dodge(_p, _o.x, _o.y, _o.z, .12); const s = Math.min(doorFar(f), smooth(.12, .5, arm)); if (s < 1) { _o.set(f.x, f.y + up, f.z); _p.lerp(_o, 1 - s); if (s < .3) peeps.self = false; } }
   if (camFirst) eye.copy(_p); else { eye.x += f.vx * K * .9; eye.z += f.vz * K * .9; eye.lerp(_p, 1 - Math.exp(-K * 14)); } camFirst = false; if (arm < .22 && !f.fly) peeps.self = false;
   cam.position.set(eye.x + jx, eye.y + jy, eye.z); if (f.fly) cam.lookAt(f.x, f.y + 1, f.z); else cam.lookAt(eye.x + sx * cos(p) * 10, eye.y + .1 + sin(p) * 10, eye.z + cz * cos(p) * 10); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }

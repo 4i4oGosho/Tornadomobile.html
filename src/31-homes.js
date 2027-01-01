@@ -25,7 +25,7 @@ function addHome(c, cx, cz) {
 
 /* ---------- gravel from the road to the door, laid over the ground ---------- */
 let gravel = null;
-const PATHS = { prairie: [[[-9.5, 27], [-9.5, 14], [-9.5, 2.5], 3.5], [[-8.4, 11.6], [-4, 10.4], [0, 9.2], [0, 6.1], 1.5]], desert: [[[8.6, 25], [8.6, 13], [8.6, 1.5], 3.6], [[7.6, 10.6], [3.6, 9.4], [.6, 7.6], [.6, 3.9], 1.5]], coast: [[[7.6, 20], [7.6, 12], [7.6, 1.5], 3.6], [[6.6, 12], [2.4, 11.6], [-1.4, 10.4], [-2.6, 7.9], 1.5]] };
+const PATHS = { prairie: [[[-9.5, 27], [-9.5, 14], [-9.5, 2.5], 3.5], [[-8.4, 11.6], [-4, 10.4], [0, 9.2], [0, 6.1], 1.5]], desert: [[[8.6, 25], [8.6, 13], [8.6, 1.5], 3.6], [[7.6, 10.6], [3.6, 9.4], [.6, 7.6], [.6, 3.9], 1.5]], coast: [[[7.6, 20], [7.6, 12], [7.6, 1.5], 3.6], [[6.6, 12], [2.4, 11.6], [-1.6, 10.9], [-2.6, 8.9], 1.5]] };
 function layGravel(o) {
   const V = [], N = [], C = [], A = [], base = lin({ prairie: '#a59b89', desert: '#b98d68', coast: '#d9cba8' }[yardOf]), n = gradNoise2(16, 77);
   for (const path of PATHS[yardOf]) {
@@ -57,7 +57,7 @@ function dogStep(dt, who, indoors, wall) {
   const lie = !!q.nap && !go || (q.idle > 14 && q.pet <= 0), sit = !lie && q.idle > 1.1; q.lie = damp(q.lie, lie ? 1 : 0, 5, dt); q.sit = damp(q.sit, sit ? 1 : 0, 6, dt); q.turn = damp(q.turn, q.idle > .4 && !lie ? clamp(wrapA(Math.atan2(who.x - q.x, who.z - q.z) - q.h), -1.1, 1.1) : 0, 4, dt);
   if (!indoors && !q.zoom && R() < dt * .02 && d < 8) { q.zoom = 3 + R() * 2; snd.bark(); }
 }
-function petDog() { dog.pet = 3; dog.wag = 1; dog.idle = 2; dog.nap = null; snd.bark(); buzz(20); if (save.ach.dog) toast(pick(['Good dog', 'Doppler approves', 'He would like the same again', 'Tail: 240 rpm', 'Best dog in three regions'])); else award('dog'); if (!room.id) work('Petting…', 1.4, 'work', () => {}); }
+function petDog() { dog.pet = 3; dog.wag = 1; dog.idle = 2; dog.nap = null; snd.bark(); buzz(20); if (save.ach.dog) toast(pick(['Good dog', 'Doppler approves', 'He would like the same again', 'Tail: 240 rpm', 'Best dog in three regions'])); else award('dog'); if (mode !== 'home') work('Petting…', 1.4, 'work', () => {}); }
 function drawDog() {
   const q = dog, s = 1.12, st = q.sit, ly = q.lie, run = clamp(q.v / 5, 0, 1), rx = -.62 * st - run * .04 * sin(q.ph * 2), cy = lerp(lerp(.455, .345, st), .165, ly) + abs(sin(q.ph)) * .04 * run, wag = sin(time * (q.wag > 0 || q.pet > 0 ? 17 : 8)) * (ly > .6 ? .12 : .3 + (q.wag > 0 || q.pet > 0 ? .5 : 0)), breathe = sin(time * 2.4) * .006;
   /* a point of the body, after the body has been tipped up */
@@ -74,13 +74,13 @@ let mailDay = 0;
 function porchLight() { if (dusk < .3 || homeDist() > 55) return; const o = homeObj, D = DOORS[o.k], [x, z] = placeAt(o, D[0], D[1] - 2.2); U.uLp.value.set(x, height(x, z) + 4.6, z); U.uLd.value.set(sin(o.a) * .34, -.94, cos(o.a) * .34).normalize(); U.uLi.value = 3.6 * dusk; }
 /* back behind the main menu */
 function leaveHome() { unfade(); roomOff(); yardOf = ''; homeObj = null; dogHome = false; wx.on = false; wx.gloom = 0; wx.card = null; view = 'chase'; if (gravel) gravel.visible = false; objMat.uniforms.uEm.value[1] = EM[1]; foot.pose = ''; dog.nap = null; staged = ''; release(); mode = 'menu'; hunt = null; }
-const onLawn = q => { walkInto(q.x, q.z, .24, (o, gap, nx, nz, s) => { if (s) return; q.x += nx * (.24 - gap); q.z += nz * (.24 - gap); }); const g = boxGap(q.x, q.z, P.x, P.z, P.h, carC.wheel.x + .2, carC.len); if (g[0] < .28) { q.x += g[1] * (.28 - g[0]); q.z += g[2] * (.28 - g[0]); } q.y = height(q.x, q.z); };
+const onLawn = (q, way) => { if (!way) walkInto(q.x, q.z, .24, (o, gap, nx, nz, s) => { if (s) return; q.x += nx * (.24 - gap); q.z += nz * (.24 - gap); }, q.y); if (mode === 'walk') offLeaf(q, .2, 'out'); const g = way ? [9] : boxGap(q.x, q.z, P.x, P.z, P.h, carC.wheel.x + .2, carC.len); if (g[0] < .28) { q.x += g[1] * (.28 - g[0]); q.z += g[2] * (.28 - g[0]); } q.y = damp(q.y, floorAt(q.x, q.z, q.y), 14, 1 / 30); };
 const gnomeSpot = i => placeAt(homeObj, (i & 1 ? 1 : -1) * (yardOf === 'prairie' ? 1.7 : 1.5) + DOORS[homeObj.k][0], DOORS[homeObj.k][1] + (yardOf === 'prairie' ? 2.2 : 1.6) + (i >> 1) * 1.15);
 /* a dog with sense stays inside while a tornado is near */
-const dogOut = () => mode === 'home' || !(wx.on && tor.g > .3 && homeObj && hyp(tor.x - homeObj.x, tor.z - homeObj.z) < 380);
-function drawHomeThings() { if (!snapping && dogOut()) drawDog(); if ((mode !== 'home' || snapping) && ownHere()) save.gnomes.forEach((g, i) => { const [x, z] = gnomeSpot(i); put('gnome', x, height(x, z), z, homeObj.a + (i & 1 ? -.5 : .5), .95 + (g % 3) * .06); }); }
+const dogOut = () => dog.at !== 'out' || !(wx.on && tor.g > .3 && homeObj && hyp(tor.x - homeObj.x, tor.z - homeObj.z) < 380);
+function drawHomeThings() { if (!snapping && dogOut() && dog.at === (stageAt || here())) drawDog(); if ((mode !== 'home' || snapping) && ownHere()) save.gnomes.forEach((g, i) => { const [x, z] = gnomeSpot(i); put('gnome', x, height(x, z), z, homeObj.a + (i & 1 ? -.5 : .5), .95 + (g % 3) * .06); }); }
 
 /* ---------- a short blackout between two places ---------- */
 let fadeN = 0, fading = false;
 function fade(f, ms = 380) { const n = ++fadeN; fading = true; release(); $('dark').classList.add('on'); setTimeout(() => { if (n !== fadeN) return; f(); const m = ++fadeN; fading = true; $('dark').classList.add('on'); setTimeout(() => { if (m === fadeN) unfade(); }, 90); }, ms); }
-function unfade() { fadeN++; fading = false; lapse = null; if (gate) clearGate(); $('dark').classList.remove('on'); }
+function unfade() { fadeN++; fading = false; lapse = null; $('dark').classList.remove('on'); }

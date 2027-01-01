@@ -1,7 +1,7 @@
 /* ==================== 32 rooms: inside your homes, with their own light ==================== */
 /* Room coordinates: +z is the wall with the front door, +x is to the left of somebody who looks at that wall. */
 const room = { id: '', x: 0, z: 0, y: 1.62, yaw: 0, tilt: 0, vx: 0, vz: 0, v: 0, ph: 0, sit: null, lamps: true, party: false, rise: 0, dragT: -9, look: 0, W: 8, D: 7, H: 2.7, items: [], wins: [] };
-const NWIN = 5, NLAMP = 4, NBOX = 20;
+const NWIN = 6, NLAMP = 4, NBOX = 20;
 const SIDES = { f: { n: [0, 0, -1], a: 0, r: [-1, 0, 0] }, b: { n: [0, 0, 1], a: Math.PI, r: [1, 0, 0] }, l: { n: [-1, 0, 0], a: Math.PI / 2, r: [0, 0, 1] }, r: { n: [1, 0, 0], a: -Math.PI / 2, r: [0, 0, -1] } };
 const v3s = n => Array.from({ length: n }, () => new V3()), v2s = n => Array.from({ length: n }, () => new T3.Vector2());
 const RU = {
@@ -133,7 +133,7 @@ const FURN = {
 function plan(W, D, m, o) {
   const X = W / 2, Z = D / 2, side = s => m < 0 ? { l: 'r', r: 'l' }[s] || s : s, own = k => save.furn.includes(k), L = [], add = (k, x, z, ry = 0, y = 0) => L.push({ k, x: x * m, z, ry: ry * m, y }), hp = Math.PI / 2;
   add(own('bed2') ? 'bed2' : 'bed', X - 1.1, -Z + 1.14); add('night', X - 2.28, -Z + .26); add('ward', X - .32, .55, -hp); add('desk', -.1, Z - .33, Math.PI); add('chair', -.12, Z - 1.0, 0); add('counter', -X + .32, Z - 1.3, hp); add('fridge', -X + .36, Z - 2.86, hp);
-  add('stand', -.6, -Z + .24); add(own('tv2') ? 'tv2' : 'tv', -.6, -Z + (own('tv2') ? .06 : .24)); add('coffee', -.6, -Z + 1.72); add(own('sofa2') ? 'sofa2' : 'sofa', -.6, -Z + 3.0, Math.PI); add('lamp', .82, -Z + 3.0); add('coats', 3.32 - (4.2 - X), Z - .12, Math.PI);
+  add('stand', -.6, -Z + .24); add(own('tv2') ? 'tv2' : 'tv', -.6, -Z + (own('tv2') ? .06 : .24)); add('coffee', -.6, -Z + 1.72); add(own('sofa2') ? 'sofa2' : 'sofa', -.6, -Z + 3.0, Math.PI); add('lamp', .82, -Z + 3.0); add('coats', (m < 0 ? 3.50 : 3.32) - (4.2 - X), Z - .12, Math.PI);
   if (own('books')) add('books', -X + .18, Z - 3.72, hp); if (own('plant')) add('plant', -1.99, -Z + .30); if (own('fish')) add('fish', 1.10, -Z + .24); if (own('guitar')) add('guitar', -1.98, -Z + 3.0, Math.PI - .3); if (own('lava')) add('lava', -1.98 - (own('guitar') ? .42 : 0), -Z + 3.05); if (own('dogbed')) add('dogbed', -2.62, -Z + .62);
   const slots = [['fire', -X + .62, -Z + .52, .5], ['juke', X - .36, Z - 1.35, -hp], ['scope', -X + .62, -Z + 1.85, -hp]]; for (const [k, x, z, ry] of slots) if (own(k)) add(k, x, z, ry); else if (k !== 'scope') add('crates', x, z, ry);
   return { W, D, H: o.H, door: ['f', 2.2 * m], start: [2.15 * m, Z - .85, Math.PI + .42 * m], items: L, rug: own('rug') ? [-.6 * m, -Z + 1.75, 1.55, 1.15] : null, wins: o.wins.map(q => [side(q[0]), q[0] === 'f' || q[0] === 'b' ? q[1] * m : q[1], ...q.slice(2)]), frames: [['b', 1.62], ['f', 1.0], ['f', -1.17], ['f', -1.92], ['b', -2.75]].map(([s, a]) => [side(s), s === 'l' ? a : a * m, 1.72]).filter(([s, a]) => !o.wins.some(q => side(q[0]) === s && abs((s === 'f' || s === 'b' ? q[1] * m : q[1]) - a) < q[3] / 2 + .45)),

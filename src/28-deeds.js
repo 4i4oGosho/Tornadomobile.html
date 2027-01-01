@@ -93,12 +93,12 @@ function findDeed() {
   for (const q of ruins) if (!q.done && hunt.surveys < 6) offer(far(q.x, q.z) - q.r, 1.6, 0, 'Survey damage', () => { face(q.x, q.z); work('Surveying…', 1.9, 'cam', () => { q.done = true; hunt.surveys++; save.stats.surveys++; earn(bonus(14 + q.ef * 7), `EF${Math.min(5, Math.round(q.ef))} damage logged`); doris('survey'); if (save.stats.surveys >= 10) award('survey'); }); });
   for (const q of stones) offer(far(q.x, q.z), 1.5, .5, 'Pick up', () => { const i = stones.indexOf(q); if (i < 0) return; stones.splice(i, 1); face(q.x, q.z); hunt.stones++; save.stats.hail++; const mm_ = Math.round(q.s * 58); hunt.stones <= 8 ? earn(bonus(5 + q.s * 7), `Hailstone, ${metric() ? (mm_ / 10).toFixed(1) + ' cm' : (mm_ / 25.4).toFixed(1) + ' in'}`) : toast('The lab has enough ice'); if (save.stats.hail >= 10) award('hailbag'); });
   if (gnome) offer(far(gnome.x, gnome.z), 1.7, 5, 'Take the gnome', () => { const g = gnome; gnome = null; save.gnomes.push(g.i); gainRep(15); store(); snd.award(); toast(`${GNOMEN[g.i]} the gnome, ${save.gnomes.length} of ${GNOMES}`, 'good'); doris('gnome', 2); if (save.gnomes.length >= GNOMES) award('gnomes'); });
-  gearDeeds(offer, far);
+  gearDeeds(offer, far); yardDoors(offer);
   /* the vehicle: doors all around, the engine at the front */
-  if (!P.fly && nearCar(1.7)) {
+  if (!P.fly && nearCar(1.7) && !(doors.van.to && hyp(f.x - doors.van.O.x, f.z - doors.van.O.z) < 1.9)) {
     const ahead = (f.x - P.x) * sin(P.h) + (f.z - P.z) * cos(P.h) > carC.len * .62, fix = () => { face(P.x, P.z); work('Repairing…', 3.2, 'work', () => { hunt.kits--; P.hp = Math.min(100, Math.max(0, P.hp) + 45); P.dead = false; hudNums(); toast(`Truck at ${Math.round(P.hp)}%`, 'good'); snd.buy(); doris('fixed', 2); }, true); };
     if (hunt.kits > 0 && (P.hp <= 0 || (ahead && P.hp < 93))) offer(0, 1, 1.2, `Repair ×${hunt.kits}`, fix); else if (P.hp <= 0) offer(0, 1, 1, mechanicCost() ? `Mechanic, ${cash(mechanicCost())}` : 'Call a mechanic', callMechanic);
-    else if (carC.camper && calmNow() && (f.x - P.x) * sin(P.h) + (f.z - P.z) * cos(P.h) < -.6) offer(0, 1, 1.1, 'Step inside', () => walkIn('nomad')); else offer(0, 1, 1, 'Get in', getIn);
+    else offer(0, 1, 1, 'Get in', getIn);
   }
   return best;
 }

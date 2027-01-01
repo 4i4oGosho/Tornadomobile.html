@@ -101,14 +101,14 @@ const calmNow = () => !wx.on || dT() > 700 || tor.t - tor.born > tor.life + 8, h
 /* a new world, or the first one: your house, your vehicle, your dog. Without a house here you arrive at the side of the road */
 function enterWorld(k = save.at) {
   if (!HOMES[k]) k = 'prairie'; const H = HOMES[k]; unfade(); roomOff(); closeSheet(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); tut.stop(); tips.stop(); hush(); release(); staged = ''; paused = false; toastQ = []; toastHold = false; $('toasts').textContent = ''; $('print').classList.remove('in');
-  clearDebris(); clearProbes(); clearTraffic(); clearGear(); for (const b of bolts) { b.t = 0; b.m.visible = false; } yardOf = save.at = k; const own = ownHere(); if (own) save.home = k; Object.assign(wx, { on: false, gloom: 0, card: null, far: 0 }); resetWorld(H.seed, H.region); resetFoot(); newDayHunt(); me = foot; mode = 'walk'; homeObj = homeAt(k); const o = homeObj;
+  clearDebris(); clearProbes(); clearTraffic(); clearGear(); for (const b of bolts) { b.t = 0; b.m.visible = false; } yardOf = save.at = k; const own = ownHere(); if (own) save.home = k; Object.assign(wx, { on: false, gloom: 0, card: null, far: 0 }); resetWorld(H.seed, H.region); resetFoot(); newDayHunt(); me = foot; mode = 'walk'; homeObj = homeAt(k); const o = homeObj; shutDoors(); hangFront();
   I.anchor = false; shake = hurtT = skid = sus = susV = farT = flash = power = look = 0; nextL = 9; lockLook = false; lens = 1; mm = 18; rainNow = hailNow = 0; wetNow = region.wet * .25; U.uRain.value = U.uHail.value = U.uBow.value = U.uFl.value = 0; U.uWet.value = wetNow; U.uWind.value.set(.7, .7, .32, 0); hornT = carT = 0; hudHp = ''; radT = 0;
   for (let r = 0; r < 13; r += .4) for (let a = 0; a < TAU; a += .4 / (r + .4)) { const [x, z] = placeAt(o, cos(a) * r * 1.25, 8 + sin(a) * r * .9); stampMap(tramp, U.tM.value, x, z, .5, .72); }
   Object.assign(P, { vx: 0, vz: 0, v: 0, lat: 0, hp: 100, fly: 0, thrown: 0, vy: 0, gvy: 0, air: false, airT: 0, st: 0, pit: 0, rol: 0, anchor: 0, wind: 0, safe: 0, dead: false, surf: 1 });
   if (own) { const [px, pz] = placeAt(o, H.truck[0], H.truck[1]); Object.assign(P, { x: px, z: pz, y: height(px, pz), h: o.a + H.truck[2] }); } else { P.x = 0; P.z = 0; roadside(P, H.at[2] - 34); }
-  buildTruck(); if (own) { const [x, z] = placeAt(o, H.start[0], H.start[1]); Object.assign(foot, { x, z, y: height(x, z), h: o.a + Math.PI + H.start[2], yaw: o.a + Math.PI + H.start[2], tilt: .03 }); const [dx, dz] = placeAt(o, H.start[0] + 1.7, H.start[1] - 4.2); Object.assign(dog, { x: dx, z: dz, y: height(dx, dz), h: o.a, v: 0, idle: 2, sit: 1, lie: 0, wag: 1, pet: 0, zoom: 0, nap: null, want: false }); }
+  buildTruck(); if (own) { const [x, z] = placeAt(o, H.start[0], H.start[1]); Object.assign(foot, { x, z, y: height(x, z), h: o.a + Math.PI + H.start[2], yaw: o.a + Math.PI + H.start[2], tilt: .03 }); const [dx, dz] = placeAt(o, H.start[0] + 1.7, H.start[1] - 4.2); Object.assign(dog, { x: dx, z: dz, y: height(dx, dz), h: o.a, v: 0, idle: 2, sit: 1, lie: 0, wag: 1, pet: 0, zoom: 0, nap: null, want: false, at: 'out', gap: 0, fast: 0 }); }
   else { const [x, z] = placeAt(P, -carC.wheel.x - 1.3, .4); Object.assign(foot, { x, z, y: height(x, z), h: P.h, yaw: P.h, tilt: .03 }); }
-  parkTor(); applySky(); world(foot.x, foot.z, true); layGravel(o); pose(1); porchLight(); deedT = 0; deed = null; camFirst = true; view = 'chase'; hudMode(); snd.calm(); snd.pause(false); last = performance.now();
+  parkTor(); applySky(); world(foot.x, foot.z, true); if (own) { ready(k); ready('bath'); useKit(k); } layGravel(o); pose(1); porchLight(); deedT = 0; deed = null; camFirst = true; view = 'chase'; hudMode(); snd.calm(); snd.pause(false); last = performance.now();
 }
 /* what is in the bag while the sky is clear */
 function newDayHunt() { hunt = newHunt({ i: -1, region: yardOf, place: REGIONS[yardOf].name, kind: 'cone', ef: 1, mood: 'golden', pay: 1, seed: 1 }); hunt.calm = true; }
@@ -124,7 +124,7 @@ function travel(k) {
 /* back to the own front yard without the drive */
 function driveHome() {
   if (!ownHere() || !calmNow() || P.hp <= 0) return; closeSheet(); paused = false; snd.pause(false); if (mode === 'drone') droneOff();
-  dissolve(() => { if (wx.on) stormOver(); addHours(.4); const o = homeObj, H = HOMES[yardOf], [px, pz] = placeAt(o, H.truck[0], H.truck[1]), [x, z] = placeAt(o, H.start[0], H.start[1]); Object.assign(P, { x: px, z: pz, y: height(px, pz), h: o.a + H.truck[2], vx: 0, vz: 0, v: 0, lat: 0, air: false, anchor: 0 }); I.anchor = false; resetFoot(); dr.out = dr.back = false; me = foot; mode = 'walk'; Object.assign(foot, { x, z, y: height(x, z), h: o.a + Math.PI, yaw: o.a + Math.PI, tilt: .03 }); Object.assign(dog, { x: x + 1, z: z + 1, wag: 1 }); world(x, z, true); pose(1); camFirst = true; hudMode(); }, 900);
+  dissolve(() => { if (wx.on) stormOver(); addHours(.4); const o = homeObj, H = HOMES[yardOf], [px, pz] = placeAt(o, H.truck[0], H.truck[1]), [x, z] = placeAt(o, H.start[0], H.start[1]); Object.assign(P, { x: px, z: pz, y: height(px, pz), h: o.a + H.truck[2], vx: 0, vz: 0, v: 0, lat: 0, air: false, anchor: 0 }); I.anchor = false; resetFoot(); dr.out = dr.back = false; me = foot; mode = 'walk'; Object.assign(foot, { x, z, y: height(x, z), h: o.a + Math.PI, yaw: o.a + Math.PI, tilt: .03 }); shutDoors(); Object.assign(dog, { x: x + 1, z: z + 1, y: height(x + 1, z + 1), wag: 1, at: 'out', gap: 0, nap: null, fast: 0, job: null }); world(x, z, true); pose(1); camFirst = true; hudMode(); }, 900);
 }
 /* a new morning: day, clock, and everything the tornado took is standing again */
 function morning() { if (save.clock >= 5) newDay(); else { save.done = -1; dayShots = {}; } save.clock = 7.3; }
@@ -139,22 +139,21 @@ function waitStorm() {
 let smokeH = 0, dogHome = false;
 function yardStep(dt) {
   if (!homeObj || homeDist() > 260) { dogHome = false; return; } dogHome = ownHere();
-  if (dogHome) { const H = HOMES[yardOf], [sx, sz] = placeAt(homeObj, H.start[0], H.start[1] - 3), near = me === foot && hyp(foot.x - sx, foot.z - sz) < 48 && !foot.fly; dogStep(dt, near ? foot : { x: sx, z: sz, v: 0 }, false, onLawn); }
+  if (dogHome) { const H = HOMES[yardOf], [sx, sz] = placeAt(homeObj, H.start[0], H.start[1] - 3), near = me === foot && hyp(foot.x - sx, foot.z - sz) < 48 && !foot.fly, to = near ? upstairs(foot.y) : null; if (dog.at !== 'out') dogHome = true; else { if (to) { dog.nap = to; dog.fast = 1; } else if (!dog.job) { dog.nap = null; dog.fast = 0; } dogStep(dt, to ? { x: to[0], z: to[1], v: 1 } : near ? foot : { x: sx, z: sz, v: 0 }, false, onLawn); } }
   if (me === foot && mode !== 'drone') porchLight(); if (yardOf === 'prairie' && ownHere() && (smokeH -= dt) < 0) { smokeH = .22; const [x, z] = placeAt(homeObj, 2.6, -1.4); puff('smoke', x, homeObj.y + 9.9, z, .5 + R() * .3, 1.1 + R() * .5, .4, WHITEV, .8 + R() * .5); }
 }
 /* things to do outside your own front door. offer and far come from findDeed() */
 function yardDeeds(offer, far) {
   const o = homeObj; if (!o || far(o.x, o.z) > 70) return; const D = DOORS[o.k], H = HOMES[yardOf], [dx, dz] = placeAt(o, D[0], D[1]);
   if (!ownHere()) { offer(far(dx, dz), 3, 2, `Buy it, ${cash(H.price)}`, () => { if (save.money < H.price) { toast(`${H.name}: you need ${cash(H.price - save.money)} more`); snd.ui('down'); } else buyHome(yardOf); }); return; }
-  offer(far(dx, dz), 2.3, 2, 'Go inside', () => walkIn());
-  if (dogHome && dog.pet <= 0 && !dog.zoom) offer(far(dog.x, dog.z), 1.45, .3, 'Pet Doppler', () => { face(dog.x, dog.z); petDog(); });
+  if (dogHome && dog.at === 'out' && dog.pet <= 0 && !dog.zoom) offer(far(dog.x, dog.z), 1.45, .3, 'Pet Doppler', () => { face(dog.x, dog.z); petDog(); });
   for (const q of nearObjs) if (q.of === 'home' && q.k === 'mailbox') offer(far(q.x, q.z), 1.7, .4, 'Check the mail', () => { face(q.x, q.z); snd.hit(700, .1, .3); if (result && result.fresh) { result.fresh = false; openPaper(); } else if (mailDay === save.day) say('Empty. You were here a minute ago.', 3, 'MAIL'); else { mailDay = save.day; say(MAIL[save.day % MAIL.length], 3, 'MAIL'); } });
   save.gnomes.forEach((g, i) => { const [x, z] = gnomeSpot(i); offer(far(x, z), 1.05, 0, 'Say hello', () => { face(x, z); say(HI[g % HI.length], 3, GNOMEN[g].toUpperCase()); }); });
   /* the front of the truck, parked at home: everything for the truck */
   if (!P.fly && homeDist(P) < 40 && nearCar(1.9)) { const ahead = (foot.x - P.x) * sin(P.h) + (foot.z - P.z) * cos(P.h) > carC.len * .55; if (P.hp < 97) offer(0, 1, ahead || P.hp <= 0 ? 3 : .5, 'Fix the truck', () => { face(P.x, P.z); work('Fixing…', 2.6, 'work', () => { if (P.hp < 10) award('scrape'); P.hp = 100; P.dead = false; hudNums(); toast('The truck is as good as used', 'good'); snd.buy(); }, true); }); else if (ahead && calmNow()) offer(0, 1, 2.5, 'Garage', openShop); }
 }
 function openShop() { paused = true; release(); snd.pause(true); openGarage(); }
-function buyHome(k) { const H = HOMES[k]; if (save.homes.includes(k) || save.money < H.price || UNLOCK[H.region] > rankOf(save.rep)) return false; save.money -= H.price; save.homes.push(k); snd.buy(); buzz([20, 40, 60]); if (save.homes.length >= 3) award('landlord'); store(); hudNums(); toast(`The ${H.name} is yours`, 'good'); if (k === yardOf) { save.home = k; const [x, z] = placeAt(homeObj, H.start[0], H.start[1] - 3); Object.assign(dog, { x, z, y: height(x, z), h: homeObj.a, v: 0, wag: 1, idle: 0, nap: null, zoom: 0 }); dogHome = true; } return true; }
+function buyHome(k) { const H = HOMES[k]; if (save.homes.includes(k) || save.money < H.price || UNLOCK[H.region] > rankOf(save.rep)) return false; save.money -= H.price; save.homes.push(k); snd.buy(); buzz([20, 40, 60]); if (save.homes.length >= 3) award('landlord'); store(); hudNums(); toast(`The ${H.name} is yours`, 'good'); if (k === yardOf) { save.home = k; const [x, z] = placeAt(homeObj, H.start[0], H.start[1] - 3); Object.assign(dog, { x, z, y: height(x, z), h: homeObj.a, v: 0, wag: 1, idle: 0, nap: null, zoom: 0, at: 'out', gap: 0, fast: 0, job: null }); dogHome = true; } return true; }
 
 /* ---------- pause: the way to everything that is not a storm ---------- */
 function openPause() {

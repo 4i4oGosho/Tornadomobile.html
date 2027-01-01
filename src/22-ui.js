@@ -134,7 +134,7 @@ function radar() {
 const tut = {
   on: false, k: '', t: 0, n: 0, knows: false,
   T: {
-    look: [touch ? 'Good morning. Left thumb walks. Drag anywhere else to look around.' : 'Good morning. Walk with WASD, drag to look around.', ''], things: [`Look at something and ${touch ? 'tap the button' : 'press E'} to use it. Nearly everything here does something.`, ''], door: [`When you are ready, go to the front door and ${touch ? 'tap' : 'press E for'} Go outside.`, ''],
+    look: [touch ? 'Good morning. Left thumb walks. Drag anywhere else to look around.' : 'Good morning. Walk with WASD, drag to look around.', ''], things: [`Look at something and ${touch ? 'tap the button' : 'press E'} to use it. Nearly everything here does something.`, ''], door: [`When you are ready, go to the front door, ${touch ? 'tap' : 'press E for'} Open the door, and walk out.`, ''],
     truck: [`That is your truck. Walk to its door and ${touch ? 'tap Get in' : 'press E'}.`, ''],
     gas: [touch ? 'Hold Gas to drive.' : 'Hold W or the up arrow to drive.', 'gas'], steer: [touch ? 'Slide the wheel to steer. Let go and the truck keeps its lane.' : 'Steer with A and D or the arrows. Let go and the truck keeps its lane.', 'ring'],
     radar: [`A storm is forming. The triangle on the radar is where. ${touch ? 'Tap' : 'Click'} the radar to look at it.`, 'radar'], closer: ['Drive toward the red triangle on the radar.', 'radar'], cam: [touch ? 'There it is. Tap the camera.' : 'There it is. Press Space or click the camera.', 'cam'],
